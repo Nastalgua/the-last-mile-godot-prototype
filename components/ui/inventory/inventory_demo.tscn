@@ -18,5 +18,3 @@ tetris_l_data = ExtResource("6_1")
 t_shape_data = ExtResource("7_1")
 
 [node name="InventoryUI" parent="." instance=ExtResource("1_1")]
-
-[editable path="InventoryUI"]

@@ -1,18 +1,10 @@
-[gd_scene load_steps=7 format=3 uid="uid://hlk2qx2i4j8u"]
+[gd_scene load_steps=5 format=3 uid="uid://hlk2qx2i4j8u"]
 
 [ext_resource type="Script" uid="uid://bfg84vs60lpba" path="res://components/car/car_controller.gd" id="1_2fmda"]
 [ext_resource type="Texture2D" uid="uid://chguri32ps2sj" path="res://assets/car_black_2.png" id="1_smwpd"]
 
 [sub_resource type="Curve" id="Curve_2fmda"]
 _data = [Vector2(0, 0.50227), 0.0, 0.0, 0, 0, Vector2(0.411972, 0.998717), 0.0, 0.0, 0, 0, Vector2(0.75, 0.997434), 0.0, 0.0, 0, 0, Vector2(1, 0.349615), 0.0, 0.0, 0, 0]
-point_count = 4
-
-[sub_resource type="Curve" id="Curve_fds47"]
-_data = [Vector2(0, 0.859649), 0.0, 0.0, 0, 0, Vector2(0.402116, 0.119883), 0.0, 0.0, 0, 0]
-point_count = 2
-
-[sub_resource type="Curve" id="Curve_3d46c"]
-_data = [Vector2(0.00264551, 0.616959), 0.0, 0.0, 0, 0, Vector2(0.42328, 0.517544), 0.0, 0.0, 0, 0, Vector2(0.634921, 0.131579), 0.0, 0.0, 0, 0, Vector2(1, 0.0906433), 0.0, 0.0, 0, 0]
 point_count = 4
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_2fmda"]
@@ -30,10 +22,10 @@ front_right_wheel = NodePath("TopRightWheel")
 rear_left_wheel = NodePath("BottomLeftWheel")
 rear_right_wheel = NodePath("BottomRightWheel")
 acceleration_curve = SubResource("Curve_2fmda")
-front_traction_curve = SubResource("Curve_fds47")
-rear_traction_curve = SubResource("Curve_3d46c")
+spawn_front_axle_trails = true
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
+z_index = 1
 texture = ExtResource("1_smwpd")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]

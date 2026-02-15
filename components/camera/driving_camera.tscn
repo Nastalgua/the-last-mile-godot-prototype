@@ -3,4 +3,5 @@
 [ext_resource type="Script" uid="uid://bgnwdras25g" path="res://components/camera/driving_camera.gd" id="1_ocf4u"]
 
 [node name="DrivingCamera" type="Camera2D"]
+zoom = Vector2(0.75, 0.75)
 script = ExtResource("1_ocf4u")

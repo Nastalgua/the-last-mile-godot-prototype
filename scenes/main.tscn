@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3 uid="uid://dtui61bkgu67"]
+
+[ext_resource type="PackedScene" uid="uid://y3301qgiqm6e" path="res://components/camera/driving_camera.tscn" id="1_0wfyh"]
+[ext_resource type="PackedScene" uid="uid://hlk2qx2i4j8u" path="res://components/car/car_controller.tscn" id="1_o5qli"]
+
+[node name="Main" type="Node2D"]
+
+[node name="DrivingCamera" parent="." instance=ExtResource("1_0wfyh")]
+
+[node name="CarController" parent="." instance=ExtResource("1_o5qli")]
+position = Vector2(51, 41)
+show_debug_vectors = true
+show_velocity = true

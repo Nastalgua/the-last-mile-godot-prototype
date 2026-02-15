@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3 uid="uid://dbby1pd1hg02l"]
+
+[ext_resource type="PackedScene" uid="uid://dvix60ljmdjry" path="res://components/ui/inventory/inventory.tscn" id="1_n774k"]
+
+[node name="GameUI" type="CanvasLayer"]
+
+[node name="Inventory" parent="." instance=ExtResource("1_n774k")]
+
+[editable path="Inventory"]

@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3 uid="uid://dna06nau6rfji"]
+
+[ext_resource type="Script" uid="uid://dyttmvhrolflv" path="res://components/ui/inventory/item_data.gd" id="1_1"]
+
+[resource]
+script = ExtResource("1_1")
+item_name = "Herb"
+item_color = Color(0.2, 0.8, 0.2, 1)
+shape = Array[Vector2i]([Vector2i(0, 0)])

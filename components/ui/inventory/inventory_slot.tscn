@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://dmydt0ls3vtuo"]
+
+[node name="InventorySlot" type="ColorRect"]
+custom_minimum_size = Vector2(16, 16)
+offset_right = 16.0
+offset_bottom = 16.0
+color = Color(0.55, 0.55, 0.55, 0.843137)
+
+[node name="ColorRect" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 15.0
+offset_bottom = 15.0

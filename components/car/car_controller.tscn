@@ -1,0 +1,49 @@
+[gd_scene load_steps=5 format=3 uid="uid://hlk2qx2i4j8u"]
+
+[ext_resource type="Script" uid="uid://bfg84vs60lpba" path="res://components/car/car_controller.gd" id="1_2fmda"]
+[ext_resource type="Texture2D" uid="uid://chguri32ps2sj" path="res://assets/car_black_2.png" id="1_smwpd"]
+
+[sub_resource type="Curve" id="Curve_2fmda"]
+_data = [Vector2(0, 0.50227), 0.0, 0.0, 0, 0, Vector2(0.411972, 0.998717), 0.0, 0.0, 0, 0, Vector2(0.75, 0.997434), 0.0, 0.0, 0, 0, Vector2(1, 0.349615), 0.0, 0.0, 0, 0]
+point_count = 4
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_2fmda"]
+size = Vector2(56, 105)
+
+[node name="CarController" type="RigidBody2D" node_paths=PackedStringArray("front_left_wheel", "front_right_wheel", "rear_left_wheel", "rear_right_wheel")]
+mass = 10.0
+gravity_scale = 0.0
+center_of_mass_mode = 1
+linear_damp = 0.5
+angular_damp = 2.5
+script = ExtResource("1_2fmda")
+front_left_wheel = NodePath("TopLeftWheel")
+front_right_wheel = NodePath("TopRightWheel")
+rear_left_wheel = NodePath("BottomLeftWheel")
+rear_right_wheel = NodePath("BottomRightWheel")
+acceleration_curve = SubResource("Curve_2fmda")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("1_smwpd")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 0.5)
+shape = SubResource("RectangleShape2D_2fmda")
+
+[node name="TopRightWheel" type="Marker2D" parent="."]
+position = Vector2(28, -35)
+rotation = 3.14159
+scale = Vector2(-1, 1)
+
+[node name="TopLeftWheel" type="Marker2D" parent="."]
+position = Vector2(-28, -35)
+rotation = 3.14159
+
+[node name="BottomRightWheel" type="Marker2D" parent="."]
+position = Vector2(28, 35)
+rotation = 3.14159
+scale = Vector2(-1, 1)
+
+[node name="BottomLeftWheel" type="Marker2D" parent="."]
+position = Vector2(-28, 35)
+rotation = 3.14159

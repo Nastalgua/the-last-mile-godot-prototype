@@ -17,7 +17,8 @@ extends RigidBody2D
 @export var steering_speed: float = 5.0 # How fast the wheels turn
 
 @export_group("Traction (Per Wheel)")
-@export var traction_curve: Curve
+@export var front_traction_curve: Curve
+@export var rear_traction_curve: Curve
 @export var tire_mass: float = 5.0 # Mass per tire for force calculation
 @export var max_lateral_force: float = 2000.0 # Max lateral force per wheel (prevents instability)
 
@@ -60,13 +61,10 @@ func _ready() -> void:
 		acceleration_curve.add_point(Vector2(0.5, 0.6))
 		acceleration_curve.add_point(Vector2(1.0, 1.0))
 	
-	if not traction_curve:
-		traction_curve = Curve.new()
-		traction_curve.add_point(Vector2(0.0, 1.0))
-		traction_curve.add_point(Vector2(0.15, 0.95))
-		traction_curve.add_point(Vector2(0.3, 0.7))
-		traction_curve.add_point(Vector2(0.5, 0.4))
-		traction_curve.add_point(Vector2(1.0, 0.2))
+	if not front_traction_curve:
+		front_traction_curve = _create_default_traction_curve()
+	if not rear_traction_curve:
+		rear_traction_curve = _create_default_traction_curve()
 	
 	debug_wheel_data.resize(wheel_markers.size())
 	for i in debug_wheel_data.size():
@@ -149,6 +147,7 @@ func apply_tire_forces(wheel_marker: Marker2D, throttle: float, is_front: bool, 
 			slip_ratio = abs(lateral_velocity) / speed
 			slip_ratio = clamp(slip_ratio, 0.0, 1.0)
 		
+		var traction_curve = front_traction_curve if is_front else rear_traction_curve
 		var grip_factor = traction_curve.sample(slip_ratio) if traction_curve else 1.0
 		var desired_vel_change = - steering_vel * grip_factor
 		
@@ -166,6 +165,15 @@ func get_velocity_at_position(world_pos: Vector2) -> Vector2:
 	var offset = world_pos - global_position
 	var tangential_velocity = Vector2(-offset.y, offset.x) * angular_velocity
 	return linear_velocity + tangential_velocity
+
+func _create_default_traction_curve() -> Curve:
+	var curve = Curve.new()
+	curve.add_point(Vector2(0.0, 1.0))
+	curve.add_point(Vector2(0.15, 0.95))
+	curve.add_point(Vector2(0.3, 0.7))
+	curve.add_point(Vector2(0.5, 0.4))
+	curve.add_point(Vector2(1.0, 0.2))
+	return curve
 
 func _draw() -> void:
 	if not show_debug_vectors:

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CraftingRecipe" load_steps=6 format=3 uid="uid://blu7m52nh3gpl"]
+
+[ext_resource type="Script" uid="uid://dyttmvhrolflv" path="res://components/items/item_data.gd" id="1_mfvtd"]
+[ext_resource type="Script" uid="uid://0x6rmgrouoiy" path="res://components/items/crafting_recipe.gd" id="2_i8xuu"]
+[ext_resource type="Resource" uid="uid://bibbvh4uuxhq2" path="res://components/items/non_digital_prototype/items/lettuce.tres" id="2_kqoxy"]
+[ext_resource type="Resource" uid="uid://dsidxgrll24ba" path="res://components/items/non_digital_prototype/items/tomato.tres" id="3_g8eu3"]
+[ext_resource type="Resource" uid="uid://bkddiywefimms" path="res://components/items/non_digital_prototype/items/salad.tres" id="4_uljno"]
+
+[resource]
+script = ExtResource("2_i8xuu")
+recipe_name = "MakingSalad"
+input_items = Array[ExtResource("1_mfvtd")]([ExtResource("2_kqoxy"), ExtResource("3_g8eu3")])
+output_item = ExtResource("4_uljno")
+metadata/_custom_type_script = "uid://0x6rmgrouoiy"

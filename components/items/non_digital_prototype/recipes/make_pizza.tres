@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CraftingRecipe" load_steps=7 format=3 uid="uid://dpljopeg3uxk6"]
+
+[ext_resource type="Script" uid="uid://dyttmvhrolflv" path="res://components/items/item_data.gd" id="1_tpdqf"]
+[ext_resource type="Resource" uid="uid://dsidxgrll24ba" path="res://components/items/non_digital_prototype/items/tomato.tres" id="2_0k1yg"]
+[ext_resource type="Resource" uid="uid://gpvk3pfr8syw" path="res://components/items/non_digital_prototype/items/cheese.tres" id="3_d34sh"]
+[ext_resource type="Resource" uid="uid://j8suv51aee4s" path="res://components/items/non_digital_prototype/items/flour.tres" id="4_6lfad"]
+[ext_resource type="Resource" uid="uid://bioeklthk4j60" path="res://components/items/non_digital_prototype/items/pizza.tres" id="5_vltf7"]
+[ext_resource type="Script" uid="uid://0x6rmgrouoiy" path="res://components/items/crafting_recipe.gd" id="6_tbw2a"]
+
+[resource]
+script = ExtResource("6_tbw2a")
+recipe_name = "MakingPizza"
+input_items = Array[ExtResource("1_tpdqf")]([ExtResource("2_0k1yg"), ExtResource("3_d34sh"), ExtResource("4_6lfad")])
+output_item = ExtResource("5_vltf7")
+metadata/_custom_type_script = "uid://0x6rmgrouoiy"

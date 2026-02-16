@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CraftingRecipe" load_steps=6 format=3 uid="uid://cslipcg8ng1mb"]
+
+[ext_resource type="Script" uid="uid://dyttmvhrolflv" path="res://components/items/item_data.gd" id="1_21brw"]
+[ext_resource type="Script" uid="uid://0x6rmgrouoiy" path="res://components/items/crafting_recipe.gd" id="2_jahs3"]
+[ext_resource type="Resource" uid="uid://brf7r6uoqrfv3" path="res://components/items/non_digital_prototype/items/pasta.tres" id="2_offa0"]
+[ext_resource type="Resource" uid="uid://gpvk3pfr8syw" path="res://components/items/non_digital_prototype/items/cheese.tres" id="3_vuxgc"]
+[ext_resource type="Resource" uid="uid://i8u3l2han0os" path="res://components/items/non_digital_prototype/items/cheesy_pasta.tres" id="4_2qeuh"]
+
+[resource]
+script = ExtResource("2_jahs3")
+recipe_name = "Make Cheesy Pasta"
+input_items = Array[ExtResource("1_21brw")]([ExtResource("2_offa0"), ExtResource("3_vuxgc")])
+output_item = ExtResource("4_2qeuh")
+metadata/_custom_type_script = "uid://0x6rmgrouoiy"

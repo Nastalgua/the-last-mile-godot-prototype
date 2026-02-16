@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CraftingRecipe" load_steps=6 format=3 uid="uid://xw8y4f5vdkh2"]
+
+[ext_resource type="Script" uid="uid://dyttmvhrolflv" path="res://components/items/item_data.gd" id="1_d8erh"]
+[ext_resource type="Resource" uid="uid://dsidxgrll24ba" path="res://components/items/non_digital_prototype/items/tomato.tres" id="2_jvkxo"]
+[ext_resource type="Script" uid="uid://0x6rmgrouoiy" path="res://components/items/crafting_recipe.gd" id="2_om76r"]
+[ext_resource type="Resource" uid="uid://5mksenppspk1" path="res://components/items/non_digital_prototype/items/egg.tres" id="3_r40b6"]
+[ext_resource type="Resource" uid="uid://bds6g5uf825bh" path="res://components/items/non_digital_prototype/items/tomato_and_egg.tres" id="4_cii6h"]
+
+[resource]
+script = ExtResource("2_om76r")
+recipe_name = "Make Tomato And Egg"
+input_items = Array[ExtResource("1_d8erh")]([ExtResource("2_jvkxo"), ExtResource("3_r40b6")])
+output_item = ExtResource("4_cii6h")
+metadata/_custom_type_script = "uid://0x6rmgrouoiy"

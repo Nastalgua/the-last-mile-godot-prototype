@@ -1,14 +1,19 @@
-[gd_scene load_steps=19 format=4 uid="uid://dtui61bkgu67"]
+[gd_scene load_steps=24 format=4 uid="uid://dtui61bkgu67"]
 
 [ext_resource type="PackedScene" uid="uid://y3301qgiqm6e" path="res://components/camera/driving_camera.tscn" id="1_0wfyh"]
 [ext_resource type="PackedScene" uid="uid://hlk2qx2i4j8u" path="res://components/car/car_controller.tscn" id="1_o5qli"]
 [ext_resource type="Script" uid="uid://dogvrikk23qwq" path="res://scenes/main.gd" id="3_8rewg"]
 [ext_resource type="Texture2D" uid="uid://q1eu4q3lyd4f" path="res://assets/tilesheet_complete_2X.png" id="3_sugp2"]
 [ext_resource type="PackedScene" uid="uid://dbby1pd1hg02l" path="res://components/ui/game_ui.tscn" id="4_jyhfs"]
+[ext_resource type="Script" uid="uid://0x6rmgrouoiy" path="res://components/items/crafting_recipe.gd" id="6_dp3eg"]
 [ext_resource type="PackedScene" uid="uid://dy3p172gqvgde" path="res://components/key_locations/customer_delivery_point/customer_delivery_point.tscn" id="6_tipki"]
+[ext_resource type="Resource" uid="uid://dpljopeg3uxk6" path="res://components/items/non_digital_prototype/recipes/make_pizza.tres" id="7_0ld40"]
 [ext_resource type="Script" uid="uid://dyttmvhrolflv" path="res://components/items/item_data.gd" id="7_85g3d"]
 [ext_resource type="Resource" uid="uid://i8u3l2han0os" path="res://components/items/non_digital_prototype/items/cheesy_pasta.tres" id="8_ya4ey"]
+[ext_resource type="Resource" uid="uid://blu7m52nh3gpl" path="res://components/items/non_digital_prototype/recipes/make_salad.tres" id="8_yc10j"]
 [ext_resource type="Resource" uid="uid://bds6g5uf825bh" path="res://components/items/non_digital_prototype/items/tomato_and_egg.tres" id="9_eb6dy"]
+[ext_resource type="Resource" uid="uid://xw8y4f5vdkh2" path="res://components/items/non_digital_prototype/recipes/make_tomato_and_egg.tres" id="9_jscy8"]
+[ext_resource type="Resource" uid="uid://cslipcg8ng1mb" path="res://components/items/non_digital_prototype/recipes/make_cheesy_pasta.tres" id="10_pm3ni"]
 [ext_resource type="Resource" uid="uid://gpvk3pfr8syw" path="res://components/items/non_digital_prototype/items/cheese.tres" id="11_jbj1t"]
 [ext_resource type="Resource" uid="uid://dsidxgrll24ba" path="res://components/items/non_digital_prototype/items/tomato.tres" id="11_ya4ey"]
 [ext_resource type="Resource" uid="uid://5mksenppspk1" path="res://components/items/non_digital_prototype/items/egg.tres" id="12_muem4"]
@@ -1417,6 +1422,9 @@ position = Vector2(-161, -175)
 collision_mask = 3
 
 [node name="GameUI" parent="." instance=ExtResource("4_jyhfs")]
+
+[node name="ItemGrid" parent="GameUI/Inventory/CenterContainer/Inventory/MarginContainer" index="0"]
+crafting_recipes = Array[ExtResource("6_dp3eg")]([ExtResource("7_0ld40"), ExtResource("8_yc10j"), ExtResource("9_jscy8"), ExtResource("10_pm3ni")])
 
 [node name="CustomerDeliveryPoint" parent="." instance=ExtResource("6_tipki")]
 position = Vector2(1478, -1494)

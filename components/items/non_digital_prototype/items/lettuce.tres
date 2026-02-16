@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3 uid="uid://bibbvh4uuxhq2"]
+
+[ext_resource type="Script" uid="uid://dyttmvhrolflv" path="res://components/items/item_data.gd" id="1_1td1a"]
+
+[resource]
+script = ExtResource("1_1td1a")
+item_name = "Lettuce"
+item_color = Color(9.72241e-06, 0.773527, 0.330468, 1)
+shape = Array[Vector2i]([Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1), Vector2i(2, 2)])
+metadata/_custom_type_script = "uid://dyttmvhrolflv"

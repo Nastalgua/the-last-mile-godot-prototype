@@ -18,19 +18,11 @@ const CAR_CONTROL_ACTIONS: Array[StringName] = [
 @export var inventory_side_offset_ratio: float = 0.24
 @export var inventory_hidden_offset_ratio: float = 0.72
 
-@export_group("Starting Inventory")
-@export var pistol_data: ItemData
-@export var shotgun_data: ItemData
-@export var herb_data: ItemData
-@export var tetris_l_data: ItemData
-@export var t_shape_data: ItemData
-
 @onready var _car: RigidBody2D = $CarController
 @onready var _camera: Camera2D = $DrivingCamera
 @onready var _ground: TileMapLayer = $Ground
 @onready var _inventory_ui: Control = $GameUI/Inventory
 @onready var _inventory_center_container: Control = $GameUI/Inventory/CenterContainer
-@onready var _item_grid: ItemGrid = $GameUI/Inventory/CenterContainer/Inventory/MarginContainer/ItemGrid
 @onready var _store_item_bar: Control = $GameUI/Inventory/CenterContainer/StoreItemBar
 @onready var _craft_button: Button = $GameUI/CraftButton
 @onready var _car_controller: Node = $CarController
@@ -56,27 +48,6 @@ func _ready() -> void:
 	_car.max_contacts_reported = max(_car.max_contacts_reported, 4)
 	_car.body_entered.connect(_on_car_body_entered)
 	_connect_grocery_store_signals()
-	#_seed_starting_inventory()
-
-func _seed_starting_inventory() -> void:
-	if _item_grid == null:
-		return
-	
-	if pistol_data:
-		_item_grid.add_item(pistol_data, Vector2i(1, 1))
-	
-	if shotgun_data:
-		_item_grid.add_item(shotgun_data, Vector2i(4, 1))
-	
-	if herb_data:
-		_item_grid.add_item(herb_data, Vector2i(7, 1))
-		_item_grid.add_item(herb_data.duplicate(), Vector2i(7, 2))
-	
-	if tetris_l_data:
-		_item_grid.add_item(tetris_l_data, Vector2i(1, 4))
-	
-	if t_shape_data:
-		_item_grid.add_item(t_shape_data, Vector2i(5, 5))
 
 func _process(_delta: float) -> void:
 	if _state != GameState.CRAFTING:

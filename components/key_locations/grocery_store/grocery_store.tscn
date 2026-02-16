@@ -1,7 +1,7 @@
 [gd_scene load_steps=5 format=3 uid="uid://4qr4w562ueaj"]
 
 [ext_resource type="Texture2D" uid="uid://cf0fb3bbqaity" path="res://assets/tent_blue.png" id="1_k78kl"]
-[ext_resource type="Script" path="res://components/key_locations/grocery_store/grocery_store.gd" id="2_xx1or"]
+[ext_resource type="Script" uid="uid://b43tu560sg2av" path="res://components/key_locations/grocery_store/grocery_store.gd" id="2_xx1or"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_okhl4"]
 size = Vector2(128, 128)

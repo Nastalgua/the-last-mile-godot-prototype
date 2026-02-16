@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="CraftingRecipe" load_steps=6 format=3 uid="uid://t48djvpdls8v"]
 
-[ext_resource type="Script" uid="uid://dyttmvhrolflv" path="res://components/ui/inventory/item_data.gd" id="1_acm70"]
-[ext_resource type="Script" uid="uid://0x6rmgrouoiy" path="res://components/ui/inventory/crafting_recipe.gd" id="1_recipe"]
+[ext_resource type="Script" uid="uid://dyttmvhrolflv" path="res://components/items/item_data.gd" id="1_acm70"]
+[ext_resource type="Script" uid="uid://0x6rmgrouoiy" path="res://components/items/crafting_recipe.gd" id="1_recipe"]
 [ext_resource type="Resource" uid="uid://bfunw22j7nmkx" path="res://components/ui/inventory/example_items/pistol_item.tres" id="2_pistol"]
 [ext_resource type="Resource" uid="uid://gf662decwbad" path="res://components/ui/inventory/example_items/shotgun_item.tres" id="3_shotgun"]
 [ext_resource type="Resource" uid="uid://bmokyl50m0dv" path="res://components/ui/inventory/example_items/t_shape_item.tres" id="4_t_shape"]

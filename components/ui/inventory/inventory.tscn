@@ -1,7 +1,7 @@
 [gd_scene load_steps=8 format=3 uid="uid://dvix60ljmdjry"]
 
 [ext_resource type="Script" uid="uid://db6oha7qj7u2t" path="res://components/ui/inventory/item_grid.gd" id="1_bauco"]
-[ext_resource type="Script" uid="uid://0x6rmgrouoiy" path="res://components/ui/inventory/crafting_recipe.gd" id="2_uilen"]
+[ext_resource type="Script" uid="uid://0x6rmgrouoiy" path="res://components/items/crafting_recipe.gd" id="2_uilen"]
 [ext_resource type="Script" uid="uid://b30gg84mgm6yo" path="res://components/ui/inventory/store_item_bar.gd" id="3_8p2bo"]
 [ext_resource type="Resource" uid="uid://bmn62r1nn81ux" path="res://components/ui/inventory/example_recipes/herb_pair_to_pistol_recipe.tres" id="3_o5hfc"]
 [ext_resource type="Resource" uid="uid://t48djvpdls8v" path="res://components/ui/inventory/example_recipes/pistol_and_shotgun_to_t_shape_recipe.tres" id="4_4nlc5"]

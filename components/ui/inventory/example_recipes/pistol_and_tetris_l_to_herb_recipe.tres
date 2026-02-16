@@ -1,9 +1,9 @@
 [gd_resource type="Resource" script_class="CraftingRecipe" load_steps=5 format=3]
 
-[ext_resource type="Script" path="res://components/ui/inventory/crafting_recipe.gd" id="1_recipe"]
-[ext_resource type="Resource" path="res://components/ui/inventory/example_items/pistol_item.tres" id="2_pistol"]
-[ext_resource type="Resource" path="res://components/ui/inventory/example_items/tetris_l_item.tres" id="3_tetris_l"]
-[ext_resource type="Resource" path="res://components/ui/inventory/example_items/herb_item.tres" id="4_herb"]
+[ext_resource type="Script" uid="uid://0x6rmgrouoiy" path="res://components/items/crafting_recipe.gd" id="1_recipe"]
+[ext_resource type="Resource" uid="uid://bfunw22j7nmkx" path="res://components/ui/inventory/example_items/pistol_item.tres" id="2_pistol"]
+[ext_resource type="Resource" uid="uid://cfx33ukewx5qq" path="res://components/ui/inventory/example_items/tetris_l_item.tres" id="3_tetris_l"]
+[ext_resource type="Resource" uid="uid://dna06nau6rfji" path="res://components/ui/inventory/example_items/herb_item.tres" id="4_herb"]
 
 [resource]
 script = ExtResource("1_recipe")

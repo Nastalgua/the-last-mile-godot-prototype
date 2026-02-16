@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3 uid="uid://bkddiywefimms"]
+
+[ext_resource type="Script" uid="uid://dyttmvhrolflv" path="res://components/items/item_data.gd" id="1_ydnj8"]
+
+[resource]
+script = ExtResource("1_ydnj8")
+item_name = "Salad"
+item_color = Color(0.4, 1, 0.82, 1)
+shape = Array[Vector2i]([Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1)])
+metadata/_custom_type_script = "uid://dyttmvhrolflv"

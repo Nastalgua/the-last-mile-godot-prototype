@@ -1,13 +1,16 @@
 extends Node2D
 
 signal order_fulfilled(points_awarded: int, base_points: int, tip_points: int, patience_left_ratio: float)
+signal next_order_requested(delivery_point: Node)
 
 const BASE_ORDER_POINTS: int = 30
 
 @export_group("Order")
 @export var wanted_item_data: Array[ItemData] = []
 @export var wanted_quantities: PackedInt32Array = PackedInt32Array()
-@export var one_shot_order: bool = true
+@export var one_shot_order: bool = false
+@export_group("Order Flow")
+@export_range(0.0, 60.0, 0.1) var seconds_before_next_order: float = 4.0
 @export_group("Order Timer")
 @export_range(1.0, 600.0, 1.0) var order_duration_seconds: float = 45.0
 
@@ -34,6 +37,8 @@ var _is_player_inside: bool = false
 var _fulfilled: bool = false
 var _expired: bool = false
 var _time_remaining: float = 0.0
+var _waiting_for_next_order: bool = false
+var _next_order_cooldown_remaining: float = 0.0
 
 var _hud_layer: CanvasLayer
 var _hud_root: Control
@@ -72,7 +77,19 @@ func configure_order(order: Order) -> bool:
 		quantity = max(quantity, 1)
 		wanted_quantities.append(quantity)
 
+	_fulfilled = false
+	_expired = false
+	_waiting_for_next_order = false
+	_next_order_cooldown_remaining = 0.0
+	_time_remaining = maxf(order_duration_seconds, 0.0)
+	_is_player_inside = false
+	_area.set_deferred("monitoring", true)
+	if is_instance_valid(_panel):
+		_panel.visible = true
+	_person_sprite.modulate = Color.WHITE
+
 	_rebuild_order_ui()
+	_update_timer_progress()
 	_update_delivery_state_visuals()
 	return not _get_valid_entries().is_empty()
 
@@ -83,6 +100,7 @@ func set_patience_duration(duration_seconds: float) -> void:
 
 func _process(delta: float) -> void:
 	_resolve_references_if_missing()
+	_update_next_order_cooldown(delta)
 	_update_order_timer(delta)
 	_update_delivery_state_visuals()
 	_update_indicator_position()
@@ -100,6 +118,8 @@ func _on_area_body_exited(body: Node) -> void:
 
 func _try_fulfill_order() -> void:
 	if _expired:
+		return
+	if _waiting_for_next_order:
 		return
 	if _inventory_grid == null:
 		return
@@ -124,6 +144,8 @@ func _try_fulfill_order() -> void:
 		_area.set_deferred("monitoring", false)
 		if is_instance_valid(_panel):
 			_panel.visible = false
+	else:
+		_begin_waiting_for_next_order()
 	_update_timer_progress()
 	_person_sprite.modulate = Color(0.65, 1.0, 0.65, 1.0)
 
@@ -177,6 +199,23 @@ func _resolve_inventory_grid() -> void:
 		var fallback_grid := current_scene.get_node_or_null("GameUI/Inventory/CenterContainer/Inventory/MarginContainer/ItemGrid")
 		if fallback_grid is ItemGrid:
 			_inventory_grid = fallback_grid as ItemGrid
+
+func _begin_waiting_for_next_order() -> void:
+	_fulfilled = true
+	_waiting_for_next_order = true
+	_next_order_cooldown_remaining = maxf(seconds_before_next_order, 0.0)
+	_area.set_deferred("monitoring", false)
+	if is_instance_valid(_panel):
+		_panel.visible = false
+
+func _update_next_order_cooldown(delta: float) -> void:
+	if not _waiting_for_next_order:
+		return
+	_next_order_cooldown_remaining = maxf(_next_order_cooldown_remaining - delta, 0.0)
+	if _next_order_cooldown_remaining > 0.0:
+		return
+	_waiting_for_next_order = false
+	next_order_requested.emit(self)
 
 func _is_player_body(body: Node) -> bool:
 	if _player == null:
@@ -367,6 +406,13 @@ func _compute_shape_bounding_box(shape: Array[Vector2i]) -> Rect2i:
 	return Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
 
 func _update_delivery_state_visuals() -> void:
+	if _waiting_for_next_order:
+		if is_instance_valid(_status_label):
+			_status_label.text = "Preparing next order..."
+			_status_label.modulate = Color(0.45, 0.45, 0.45, 1.0)
+		_person_sprite.modulate = Color(0.75, 0.75, 0.75, 1.0)
+		return
+
 	if _expired:
 		if is_instance_valid(_status_label):
 			_status_label.text = "Expired"
@@ -399,7 +445,7 @@ func _update_delivery_state_visuals() -> void:
 func _update_indicator_position() -> void:
 	if not is_instance_valid(_panel):
 		return
-	if (_fulfilled and one_shot_order) or _expired:
+	if (_fulfilled and one_shot_order) or _expired or _waiting_for_next_order:
 		_panel.visible = false
 		return
 	
@@ -476,6 +522,8 @@ func _clamp_screen_point_to_border(point: Vector2, viewport_size: Vector2, margi
 func _update_order_timer(delta: float) -> void:
 	if _expired:
 		return
+	if _waiting_for_next_order:
+		return
 	if _fulfilled and one_shot_order:
 		return
 	if order_duration_seconds <= 0.0:
@@ -503,7 +551,7 @@ func _update_timer_progress() -> void:
 	
 	var ratio := clampf(_time_remaining / order_duration_seconds, 0.0, 1.0)
 	_timer_progress.value = ratio * 100.0
-	_timer_progress.visible = not (_fulfilled and one_shot_order) and not _expired
+	_timer_progress.visible = not (_fulfilled and one_shot_order) and not _expired and not _waiting_for_next_order
 
 func _get_valid_entries() -> Array:
 	var valid_entries: Array = []

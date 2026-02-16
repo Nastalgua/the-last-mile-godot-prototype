@@ -67,6 +67,10 @@ var _score: int = 0
 var _star_threshold_one: int = 1
 var _star_threshold_two: int = 2
 var _star_threshold_three: int = 3
+var _current_difficulty: int = Difficulty.NORMAL
+var _order_pool_available: Array[Order] = []
+var _order_pool_used: Array[Order] = []
+var _order_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_apply_selected_difficulty_config()
@@ -252,10 +256,19 @@ func _connect_customer_delivery_point_signals() -> void:
 		var callback := Callable(self, "_on_order_fulfilled")
 		if not delivery_point.order_fulfilled.is_connected(callback):
 			delivery_point.order_fulfilled.connect(callback)
+		if delivery_point.has_signal("next_order_requested"):
+			var next_order_callback := Callable(self, "_on_delivery_point_next_order_requested")
+			if not delivery_point.next_order_requested.is_connected(next_order_callback):
+				delivery_point.next_order_requested.connect(next_order_callback)
 
 func _on_order_fulfilled(points_awarded: int, _base_points: int, _tip_points: int, _patience_left_ratio: float) -> void:
 	_score += points_awarded
 	_update_score_label()
+
+func _on_delivery_point_next_order_requested(delivery_point: Node) -> void:
+	if _is_level_over:
+		return
+	_assign_next_order_to_delivery_point(delivery_point)
 
 func _update_score_label() -> void:
 	if _score_label == null:
@@ -283,8 +296,8 @@ func _compute_star_count(score: int) -> int:
 	return 0
 
 func _apply_selected_difficulty_config() -> void:
-	var difficulty := _get_selected_difficulty()
-	var config := _load_scoring_config_for_difficulty(difficulty)
+	_current_difficulty = _get_selected_difficulty()
+	var config := _load_scoring_config_for_difficulty(_current_difficulty)
 	if config != null:
 		level_duration_seconds = maxf(float(config.game_time_in_seconds), 1.0)
 		var patience_duration := maxf(float(config.customer_patience_duration_in_seconds), 1.0)
@@ -294,7 +307,8 @@ func _apply_selected_difficulty_config() -> void:
 			config.min_score_two_star,
 			config.min_score_three_star
 		)
-	_assign_orders_to_delivery_points(difficulty)
+	_initialize_order_pool(_current_difficulty)
+	_assign_orders_to_delivery_points()
 
 func _get_selected_difficulty() -> int:
 	if not get_tree().has_meta("difficulty"):
@@ -331,32 +345,39 @@ func _apply_customer_patience_duration(duration_seconds: float) -> void:
 		else:
 			delivery_point.set("order_duration_seconds", duration_seconds)
 
-func _assign_orders_to_delivery_points(difficulty: int) -> void:
+func _assign_orders_to_delivery_points() -> void:
+	for delivery_point in get_tree().get_nodes_in_group("customer_delivery_point"):
+		_assign_next_order_to_delivery_point(delivery_point)
+
+func _initialize_order_pool(difficulty: int) -> void:
 	var all_orders := _load_orders_for_difficulty(difficulty)
-	if all_orders.is_empty():
+	_order_pool_available = all_orders.duplicate()
+	_order_pool_used.clear()
+	_order_rng.randomize()
+
+func _draw_next_order_from_pool() -> Order:
+	if _order_pool_available.is_empty():
+		if _order_pool_used.is_empty():
+			return null
+		_order_pool_available = _order_pool_used.duplicate()
+		_order_pool_used.clear()
+
+	var random_idx := _order_rng.randi_range(0, _order_pool_available.size() - 1)
+	var selected_order := _order_pool_available[random_idx]
+	_order_pool_available.remove_at(random_idx)
+	_order_pool_used.append(selected_order)
+	return selected_order
+
+func _assign_next_order_to_delivery_point(delivery_point: Node) -> void:
+	if delivery_point == null:
+		return
+	if not delivery_point.has_method("configure_order"):
 		return
 
-	var available_orders: Array[Order] = all_orders.duplicate()
-	var used_orders: Array[Order] = []
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
-
-	for delivery_point in get_tree().get_nodes_in_group("customer_delivery_point"):
-		if delivery_point == null:
-			continue
-		if available_orders.is_empty():
-			available_orders = used_orders.duplicate()
-			used_orders.clear()
-		if available_orders.is_empty():
-			return
-
-		var random_idx := rng.randi_range(0, available_orders.size() - 1)
-		var selected_order := available_orders[random_idx]
-		available_orders.remove_at(random_idx)
-		used_orders.append(selected_order)
-
-		if delivery_point.has_method("configure_order"):
-			delivery_point.call("configure_order", selected_order)
+	var next_order := _draw_next_order_from_pool()
+	if next_order == null:
+		return
+	delivery_point.call("configure_order", next_order)
 
 func _load_orders_for_difficulty(difficulty: int) -> Array[Order]:
 	var orders_dir := MEDIUM_ORDERS_DIR

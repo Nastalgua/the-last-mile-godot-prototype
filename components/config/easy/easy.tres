@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_c7sc7")
 customer_patience_duration_in_seconds = 45
-game_time_in_seconds = 10
+game_time_in_seconds = 150
 min_score_one_star = 60
 min_score_two_star = 80
 min_score_three_star = 90

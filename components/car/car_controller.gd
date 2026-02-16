@@ -33,7 +33,10 @@ extends RigidBody2D
 @export var spawn_front_axle_trails: bool = false
 @export var spawn_rear_axle_trails: bool = true
 @export var trail_min_speed: float = 5.0
+@export var skid_lateral_velocity_threshold: float = 25.0
+@export var skid_slip_ratio_threshold: float = 0.18
 @export var trail_spacing: float = 3.0
+@export var trail_spacing_texture_factor: float = 0.35
 @export var trail_lifetime: float = 3.0
 @export var trail_opacity: float = 1.0
 @export var trail_scale: float = 1.0
@@ -50,8 +53,9 @@ var controls_enabled: bool = true
 var wheel_markers: Array[Marker2D] = []
 var debug_wheel_data: Array[Dictionary] = []
 var trail_layer: Node2D
-var axle_last_trail_positions: Array[Vector2] = []
-var axle_has_trail_positions: Array[bool] = []
+var wheel_last_trail_positions: Array[Vector2] = []
+var wheel_has_trail_positions: Array[bool] = []
+var wheel_is_skidding: Array[bool] = []
 var trail_layer_attach_queued: bool = false
 
 func _ready() -> void:
@@ -90,10 +94,12 @@ func _ready() -> void:
 	for i in debug_wheel_data.size():
 		debug_wheel_data[i] = {}
 	
-	axle_last_trail_positions.resize(2)
-	axle_has_trail_positions.resize(2)
-	for i in axle_has_trail_positions.size():
-		axle_has_trail_positions[i] = false
+	wheel_last_trail_positions.resize(wheel_markers.size())
+	wheel_has_trail_positions.resize(wheel_markers.size())
+	wheel_is_skidding.resize(wheel_markers.size())
+	for i in wheel_markers.size():
+		wheel_has_trail_positions[i] = false
+		wheel_is_skidding[i] = false
 	
 	_ensure_trail_layer()
 
@@ -175,8 +181,15 @@ func apply_tire_forces(wheel_marker: Marker2D, throttle: float, is_front: bool, 
 	
 	var tire_velocity = get_velocity_at_position(world_wheel_pos)
 	
+	var speed = tire_velocity.length()
 	var forward_velocity = tire_velocity.dot(tire_forward)
 	var lateral_velocity = tire_velocity.dot(tire_lateral)
+	var slip_ratio = 0.0
+	if speed > 0.1:
+		slip_ratio = abs(lateral_velocity) / speed
+		slip_ratio = clamp(slip_ratio, 0.0, 1.0)
+	
+	wheel_is_skidding[wheel_index] = _is_wheel_skidding(speed, lateral_velocity, slip_ratio)
   
 	# === Y-AXIS: ACCELERATION/BRAKING FORCE ===
 	# Forces are per-wheel, applied directly
@@ -199,12 +212,6 @@ func apply_tire_forces(wheel_marker: Marker2D, throttle: float, is_front: bool, 
 	var traction_force = Vector2.ZERO
 	if abs(steering_vel) > 0.5: # Only apply traction if lateral velocity is significant
 		# Calculate slip ratio (how much the tire is sliding laterally)
-		var speed = tire_velocity.length()
-		var slip_ratio = 0.0
-		if speed > 0.1:
-			slip_ratio = abs(lateral_velocity) / speed
-			slip_ratio = clamp(slip_ratio, 0.0, 1.0)
-		
 		var traction_curve = front_traction_curve if is_front else rear_traction_curve
 		var grip_factor = traction_curve.sample(slip_ratio) if traction_curve else 1.0
 
@@ -230,77 +237,66 @@ func _update_wheel_trails() -> void:
 		return
 	
 	trail_layer.z_index = trail_z_index
-	var effective_spacing = max(trail_spacing, 0.5)
-	
-	if spawn_front_axle_trails:
-		_update_axle_trail(0, front_left_wheel, front_right_wheel, true, effective_spacing)
-	else:
-		axle_has_trail_positions[0] = false
-	
-	if spawn_rear_axle_trails:
-		_update_axle_trail(1, rear_left_wheel, rear_right_wheel, false, effective_spacing)
-	else:
-		axle_has_trail_positions[1] = false
+	var effective_spacing = _get_effective_trail_spacing()
+	for i in wheel_markers.size():
+		var wheel = wheel_markers[i]
+		if not wheel or not _is_trail_enabled_for_wheel(i):
+			wheel_has_trail_positions[i] = false
+			continue
+		_update_wheel_trail(i, wheel, effective_spacing)
 
-func _update_axle_trail(
-	axle_index: int,
-	left_wheel: Marker2D,
-	right_wheel: Marker2D,
-	is_front: bool,
-	effective_spacing: float
-) -> void:
-	if not left_wheel or not right_wheel:
-		axle_has_trail_positions[axle_index] = false
+func _update_wheel_trail(wheel_index: int, wheel: Marker2D, effective_spacing: float) -> void:
+	var wheel_pos = global_position + wheel.position.rotated(rotation)
+	var wheel_angle = rotation + wheel.rotation
+	if wheel_index < 2:
+		wheel_angle += deg_to_rad(current_steering * steering_angle)
+	
+	var wheel_velocity = get_velocity_at_position(wheel_pos)
+	if wheel_velocity.length() < trail_min_speed or not wheel_is_skidding[wheel_index]:
+		wheel_has_trail_positions[wheel_index] = false
 		return
 	
-	var axle_state = _get_axle_world_state(left_wheel, right_wheel, is_front)
-	var axle_pos: Vector2 = axle_state["position"]
-	var axle_angle: float = axle_state["angle"]
-	var axle_velocity = get_velocity_at_position(axle_pos)
-	if axle_velocity.length() < trail_min_speed:
-		axle_has_trail_positions[axle_index] = false
+	if not wheel_has_trail_positions[wheel_index]:
+		wheel_last_trail_positions[wheel_index] = wheel_pos
+		wheel_has_trail_positions[wheel_index] = true
 		return
 	
-	if not axle_has_trail_positions[axle_index]:
-		axle_last_trail_positions[axle_index] = axle_pos
-		axle_has_trail_positions[axle_index] = true
-		_spawn_wheel_trail(axle_pos, axle_angle)
-		return
-	
-	var from_pos = axle_last_trail_positions[axle_index]
-	var segment = axle_pos - from_pos
+	var from_pos = wheel_last_trail_positions[wheel_index]
+	var segment = wheel_pos - from_pos
 	var segment_length = segment.length()
 	if segment_length < effective_spacing:
 		return
 	
 	var direction = segment / segment_length
-	var segment_angle = segment.angle() + PI * 0.5
 	var spawn_pos = from_pos
 	while segment_length >= effective_spacing:
 		spawn_pos += direction * effective_spacing
-		_spawn_wheel_trail(spawn_pos, segment_angle)
+		_spawn_wheel_trail(spawn_pos, wheel_angle, wheel.scale.x < 0.0)
 		segment_length -= effective_spacing
 	
-	axle_last_trail_positions[axle_index] = spawn_pos
+	wheel_last_trail_positions[wheel_index] = spawn_pos
 
-func _get_axle_world_state(left_wheel: Marker2D, right_wheel: Marker2D, is_front: bool) -> Dictionary:
-	var left_world_pos = global_position + left_wheel.position.rotated(rotation)
-	var right_world_pos = global_position + right_wheel.position.rotated(rotation)
-	var axle_center = (left_world_pos + right_world_pos) * 0.5
-	var axle_angle = rotation + left_wheel.rotation
-	if is_front:
-		axle_angle += deg_to_rad(current_steering * steering_angle)
-	return {
-		"position": axle_center,
-		"angle": axle_angle
-	}
+func _is_trail_enabled_for_wheel(wheel_index: int) -> bool:
+	return spawn_front_axle_trails if wheel_index < 2 else spawn_rear_axle_trails
 
-func _spawn_wheel_trail(world_pos: Vector2, wheel_angle: float) -> void:
+func _get_effective_trail_spacing() -> float:
+	var texture_spacing = 0.0
+	if trail_texture:
+		texture_spacing = float(trail_texture.get_height()) * trail_scale * max(trail_spacing_texture_factor, 0.0)
+	return max(trail_spacing, texture_spacing, 0.5)
+
+func _is_wheel_skidding(speed: float, lateral_velocity: float, slip_ratio: float) -> bool:
+	if speed < trail_min_speed:
+		return false
+	return abs(lateral_velocity) >= skid_lateral_velocity_threshold and slip_ratio >= skid_slip_ratio_threshold
+
+func _spawn_wheel_trail(world_pos: Vector2, wheel_angle: float, flip_horizontally: bool) -> void:
 	var sprite = Sprite2D.new()
 	sprite.texture = trail_texture
 	sprite.global_position = world_pos
 	sprite.global_rotation = wheel_angle + deg_to_rad(trail_rotation_offset_degrees)
 	sprite.scale = Vector2.ONE * trail_scale
+	sprite.flip_h = flip_horizontally
 	sprite.z_index = trail_z_index
 	sprite.z_as_relative = true
 	sprite.modulate = Color(1.0, 1.0, 1.0, clamp(trail_opacity, 0.0, 1.0))

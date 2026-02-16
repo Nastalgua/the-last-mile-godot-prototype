@@ -162,6 +162,14 @@ func _start_drag() -> void:
 	z_index = 100  # Bring to front
 	picked_up.emit(self)
 
+func start_external_drag(initial_drag_offset: Vector2i) -> void:
+	drag_offset = initial_drag_offset
+	previous_position = grid_position
+	previous_rotation = item_rotation
+	is_being_dragged = true
+	z_index = 100
+	picked_up.emit(self)
+
 func _stop_drag() -> void:
 	is_being_dragged = false
 	z_index = 0

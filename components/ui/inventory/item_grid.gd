@@ -5,6 +5,7 @@ class_name ItemGrid
 @export var grid_dimensions: Vector2i = Vector2i(8, 8)
 @export var tile_size: int = 16
 @export var debug_cooking: bool = false
+@export var crafting_recipes: Array[CraftingRecipe] = []
 
 var slots: Array[ColorRect] = []
 var items: Array[InventoryItem] = []
@@ -14,6 +15,7 @@ var cooking_initiated: bool = false
 var current_cooking_items: Array[InventoryItem] = []
 
 func _ready() -> void:
+	add_to_group("inventory_grid")
 	create_slots()
 	custom_minimum_size = Vector2(grid_dimensions.x * tile_size, grid_dimensions.y * tile_size)
 
@@ -34,11 +36,12 @@ func create_slots() -> void:
 			add_child(slot)
 			slots.append(slot)
 
-func add_item(item_data: ItemData, grid_pos: Vector2i) -> InventoryItem:
+func add_item(item_data: ItemData, grid_pos: Vector2i, item_rotation_steps: int = 0) -> InventoryItem:
 	var item = InventoryItem.new()
 	item.item_data = item_data
 	item.tile_size = tile_size
 	item.grid_position = grid_pos
+	item.item_rotation = ((item_rotation_steps % 4) + 4) % 4
 	
 	item.picked_up.connect(_on_item_picked_up)
 	item.dropped.connect(_on_item_dropped)
@@ -50,6 +53,21 @@ func add_item(item_data: ItemData, grid_pos: Vector2i) -> InventoryItem:
 	item.set_grid_position(grid_pos)
 	
 	return item
+
+func begin_external_drag(item_data: ItemData) -> void:
+	if item_data == null:
+		return
+	if locked_item != null:
+		return
+	if dragged_item != null:
+		return
+
+	var mouse_pos := get_local_mouse_position()
+	var mouse_tile := Vector2i(int(mouse_pos.x / tile_size), int(mouse_pos.y / tile_size))
+
+	var item := add_item(item_data, mouse_tile)
+	item.set_meta("destroy_on_invalid_drop", true)
+	item.start_external_drag(Vector2i.ZERO)
 
 func _on_item_picked_up(item: InventoryItem) -> void:
 	if locked_item != null and locked_item != item:
@@ -65,21 +83,31 @@ func _on_item_picked_up(item: InventoryItem) -> void:
 func _on_item_dropped(item: InventoryItem) -> void:
 	if item != dragged_item:
 		return
-	
+
+	var connected_items_snapshot: Array[InventoryItem] = []
+	if cooking_initiated:
+		connected_items_snapshot = current_cooking_items.duplicate()
+
 	cooking_initiated = false
 	current_cooking_items.clear()
 	_clear_all_cooking_previews()
-	
+
 	var is_valid = _validate_item_placement(item)
-	
+
 	if not is_valid:
-		# Revert to previous position
-		item.revert_position()
-		# If item is locked, keep the red tint
-		if locked_item == item:
-			item.lock()
+		var destroy_on_invalid_drop := bool(item.get_meta("destroy_on_invalid_drop", false))
+		if destroy_on_invalid_drop:
+			if items.has(item):
+				items.erase(item)
+			item.queue_free()
 		else:
-			item.clear_tint()
+			# Revert to previous position
+			item.revert_position()
+			# If item is locked, keep the red tint
+			if locked_item == item:
+				item.lock()
+			else:
+				item.clear_tint()
 	else:
 		# Valid placement - if this was the locked item, unlock it
 		if locked_item == item:
@@ -87,6 +115,10 @@ func _on_item_dropped(item: InventoryItem) -> void:
 			item.unlock()
 		else:
 			item.clear_tint()
+		if item.has_meta("destroy_on_invalid_drop"):
+			item.remove_meta("destroy_on_invalid_drop")
+		
+		_try_craft_connection(item, connected_items_snapshot)
 	
 	dragged_item = null
 
@@ -131,6 +163,8 @@ func _on_item_rotation_requested(item: InventoryItem) -> void:
 func _process(_delta: float) -> void:
 	if dragged_item:
 		_update_dragged_item()
+		if dragged_item.is_being_dragged and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			dragged_item._stop_drag()
 
 func _update_dragged_item() -> void:
 	var mouse_pos = get_local_mouse_position()
@@ -279,3 +313,309 @@ func _validate_item_placement(item: InventoryItem) -> bool:
 		return false
 	
 	return true
+
+func get_item_count_map() -> Dictionary:
+	var counts: Dictionary = {}
+	for item in items:
+		if item == null or item.item_data == null:
+			continue
+		var key := _get_item_data_key(item.item_data)
+		counts[key] = int(counts.get(key, 0)) + 1
+	return counts
+
+func can_fulfill_order(order_entries: Array) -> bool:
+	if order_entries.is_empty():
+		return true
+	
+	var counts := get_item_count_map()
+	for entry in order_entries:
+		if entry == null:
+			return false
+		
+		var item_data := _get_order_entry_item_data(entry)
+		var quantity: int = _get_order_entry_quantity(entry)
+		if item_data == null or quantity <= 0:
+			return false
+		
+		var key := _get_item_data_key(item_data)
+		if int(counts.get(key, 0)) < quantity:
+			return false
+	return true
+
+func fulfill_order(order_entries: Array) -> bool:
+	if not can_fulfill_order(order_entries):
+		return false
+	
+	var pending_by_key: Dictionary = {}
+	for entry in order_entries:
+		var item_data := _get_order_entry_item_data(entry)
+		var quantity: int = _get_order_entry_quantity(entry)
+		pending_by_key[_get_item_data_key(item_data)] = quantity
+	
+	var items_to_remove: Array[InventoryItem] = []
+	for item in items:
+		if item == null or item.item_data == null:
+			continue
+		var key := _get_item_data_key(item.item_data)
+		var remaining: int = int(pending_by_key.get(key, 0))
+		if remaining <= 0:
+			continue
+		items_to_remove.append(item)
+		pending_by_key[key] = remaining - 1
+	
+	for remaining_count in pending_by_key.values():
+		if int(remaining_count) > 0:
+			return false
+	
+	for removed_item in items_to_remove:
+		if removed_item == null:
+			continue
+		if dragged_item == removed_item:
+			dragged_item = null
+		if locked_item == removed_item:
+			locked_item = null
+		if items.has(removed_item):
+			items.erase(removed_item)
+		removed_item.queue_free()
+	
+	cooking_initiated = false
+	current_cooking_items.clear()
+	_clear_all_cooking_previews()
+	return true
+
+func _get_item_data_key(item_data: ItemData) -> String:
+	if item_data == null:
+		return ""
+	if item_data.resource_path != "":
+		return item_data.resource_path
+	return "instance_%s" % str(item_data.get_instance_id())
+
+func _get_order_entry_item_data(entry: Variant) -> ItemData:
+	if entry is Dictionary:
+		return entry.get("item_data", null) as ItemData
+	if entry is Object:
+		return entry.get("item_data") as ItemData
+	return null
+
+func _get_order_entry_quantity(entry: Variant) -> int:
+	if entry is Dictionary:
+		return int(entry.get("quantity", 0))
+	if entry is Object:
+		return int(entry.get("quantity", 0))
+	return 0
+
+func _try_craft_connection(dropped_item: InventoryItem, connected_items: Array[InventoryItem]) -> bool:
+	if crafting_recipes.is_empty():
+		return false
+
+	var connected_group: Array[InventoryItem] = []
+	connected_group.append(dropped_item)
+	for item in connected_items:
+		if item == null or item == dropped_item:
+			continue
+		if not connected_group.has(item):
+			connected_group.append(item)
+
+	if connected_group.is_empty():
+		return false
+
+	var recipe = _find_matching_recipe_for_items(connected_group)
+	if recipe == null:
+		return false
+
+	_execute_crafting_recipe(recipe, connected_group)
+	return true
+
+func _find_matching_recipe_for_items(connection_items: Array[InventoryItem]) -> Resource:
+	var connected_item_data: Array[ItemData] = []
+	for item in connection_items:
+		if item == null or item.item_data == null:
+			continue
+		connected_item_data.append(item.item_data)
+
+	for recipe in crafting_recipes:
+		if recipe == null:
+			continue
+		if not recipe.has_method("matches_input_items"):
+			continue
+		if recipe.matches_input_items(connected_item_data):
+			return recipe
+
+	return null
+
+func _execute_crafting_recipe(recipe: Resource, consumed_items: Array[InventoryItem]) -> void:
+	if not recipe.has_method("matches_input_items"):
+		return
+	if recipe.output_item == null:
+		return
+
+	var consumed_tile_set: Dictionary = {}
+	for consumed_item in consumed_items:
+		if consumed_item == null:
+			continue
+		for tile in consumed_item.get_occupied_tiles():
+			consumed_tile_set[tile] = true
+
+	# Remove consumed items first, then search for output placement around remaining items.
+	for consumed_item in consumed_items:
+		if consumed_item == null:
+			continue
+		if items.has(consumed_item):
+			items.erase(consumed_item)
+		consumed_item.queue_free()
+
+	var output_placement: Variant = _find_best_output_placement(recipe.output_item, consumed_tile_set)
+	if output_placement != null:
+		add_item(recipe.output_item, output_placement["position"], output_placement["rotation"])
+		_debug_cooking(
+			"Crafted '%s' at %s (rot=%d)"
+			% [recipe.output_item.item_name, str(output_placement["position"]), int(output_placement["rotation"])]
+		)
+		return
+
+	# No valid fit: spawn in the "best invalid" position and lock interactions
+	# to this output item until the player places it somewhere valid.
+	var invalid_output_placement: Variant = _find_best_invalid_output_placement(recipe.output_item)
+	var crafted_item := add_item(
+		recipe.output_item,
+		invalid_output_placement["position"],
+		invalid_output_placement["rotation"]
+	)
+	locked_item = crafted_item
+	crafted_item.lock()
+	_debug_cooking(
+		"Crafted '%s' in invalid fallback position %s (rot=%d); item locked until moved to valid space."
+		% [
+			recipe.output_item.item_name,
+			str(invalid_output_placement["position"]),
+			int(invalid_output_placement["rotation"])
+		]
+	)
+
+func _find_best_output_placement(output_item_data: ItemData, consumed_tile_set: Dictionary) -> Variant:
+	if output_item_data == null:
+		return null
+
+	var fallback_valid_position := Vector2i(-1, -1)
+	var fallback_valid_rotation := 0
+
+	for y in range(grid_dimensions.y):
+		for x in range(grid_dimensions.x):
+			var candidate_position := Vector2i(x, y)
+			for rot in range(4):
+				var output_bbox := output_item_data.get_bounding_box(rot)
+				if output_bbox.size.x <= 0 or output_bbox.size.y <= 0:
+					continue
+
+				if candidate_position.x + output_bbox.size.x > grid_dimensions.x:
+					continue
+				if candidate_position.y + output_bbox.size.y > grid_dimensions.y:
+					continue
+
+				var output_tiles := _get_item_data_tiles_at_position(output_item_data, candidate_position, rot)
+				if _tiles_overlap_existing_items(output_tiles):
+					continue
+
+				# Track first globally valid fallback (top-left scan order, then rotation).
+				if fallback_valid_position == Vector2i(-1, -1):
+					fallback_valid_position = candidate_position
+					fallback_valid_rotation = rot
+
+				var is_perfect := true
+				for tile in output_tiles:
+					if not consumed_tile_set.has(tile):
+						is_perfect = false
+						break
+
+				# First priority: exact fit entirely within consumed tiles.
+				# Scan is top-left to bottom-right, then rotation 0..3 for tie-break.
+				if is_perfect:
+					return {
+						"position": candidate_position,
+						"rotation": rot
+					}
+
+	# If no perfect consumed-tile fit exists, use any valid spot.
+	if fallback_valid_position != Vector2i(-1, -1):
+		return {
+			"position": fallback_valid_position,
+			"rotation": fallback_valid_rotation
+		}
+	return null
+
+func _get_item_data_tiles_at_position(item_data: ItemData, grid_pos: Vector2i, rotation_steps: int = 0) -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = []
+	var shape := item_data.get_rotated_shape(rotation_steps)
+	var bbox := item_data.get_bounding_box(rotation_steps)
+	for tile_pos in shape:
+		tiles.append(grid_pos + tile_pos - bbox.position)
+	return tiles
+
+func _tiles_overlap_existing_items(candidate_tiles: Array[Vector2i]) -> bool:
+	for existing_item in items:
+		if existing_item == null:
+			continue
+		var existing_tiles = existing_item.get_occupied_tiles()
+		for tile in candidate_tiles:
+			if tile in existing_tiles:
+				return true
+	return false
+
+func _find_best_invalid_output_placement(output_item_data: ItemData) -> Variant:
+	if output_item_data == null:
+		return {
+			"position": Vector2i.ZERO,
+			"rotation": 0
+		}
+
+	var occupied_tiles: Dictionary = {}
+	for existing_item in items:
+		if existing_item == null:
+			continue
+		for tile in existing_item.get_occupied_tiles():
+			occupied_tiles[tile] = true
+
+	var best_position := Vector2i.ZERO
+	var best_rotation := 0
+	var best_empty_coverage := -1
+
+	for rot in range(4):
+		var output_bbox := output_item_data.get_bounding_box(rot)
+		var min_x := -output_bbox.size.x + 1
+		var min_y := -output_bbox.size.y + 1
+		var max_x := grid_dimensions.x - 1
+		var max_y := grid_dimensions.y - 1
+
+		for y in range(min_y, max_y + 1):
+			for x in range(min_x, max_x + 1):
+				var candidate_position := Vector2i(x, y)
+				var output_tiles := _get_item_data_tiles_at_position(output_item_data, candidate_position, rot)
+
+				var empty_coverage := 0
+				var has_in_bounds_tile := false
+				for tile in output_tiles:
+					var in_bounds := tile.x >= 0 and tile.x < grid_dimensions.x and tile.y >= 0 and tile.y < grid_dimensions.y
+					if not in_bounds:
+						continue
+					has_in_bounds_tile = true
+					if not occupied_tiles.has(tile):
+						empty_coverage += 1
+
+				if not has_in_bounds_tile:
+					continue
+
+				if empty_coverage > best_empty_coverage:
+					best_empty_coverage = empty_coverage
+					best_position = candidate_position
+					best_rotation = rot
+				elif empty_coverage == best_empty_coverage:
+					if candidate_position.y < best_position.y or (candidate_position.y == best_position.y and candidate_position.x < best_position.x):
+						best_position = candidate_position
+						best_rotation = rot
+					elif candidate_position == best_position and rot < best_rotation:
+						best_rotation = rot
+
+	return {
+		"position": best_position,
+		"rotation": best_rotation
+	}

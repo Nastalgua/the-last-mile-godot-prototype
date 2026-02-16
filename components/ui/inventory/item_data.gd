@@ -5,6 +5,7 @@ class_name ItemData
 
 @export var item_name: String = "Item"
 @export var item_color: Color = Color.WHITE
+@export var icon_texture: Texture2D
 
 ## Shape defined as an array of Vector2i relative to origin (0,0)
 ## Example: [Vector2i(0,0), Vector2i(1,0), Vector2i(0,1)] for an L-shape

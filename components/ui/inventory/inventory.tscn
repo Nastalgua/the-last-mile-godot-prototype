@@ -1,6 +1,12 @@
-[gd_scene load_steps=2 format=3 uid="uid://dvix60ljmdjry"]
+[gd_scene load_steps=8 format=3 uid="uid://dvix60ljmdjry"]
 
 [ext_resource type="Script" uid="uid://db6oha7qj7u2t" path="res://components/ui/inventory/item_grid.gd" id="1_bauco"]
+[ext_resource type="Script" uid="uid://0x6rmgrouoiy" path="res://components/ui/inventory/crafting_recipe.gd" id="2_uilen"]
+[ext_resource type="Script" uid="uid://b30gg84mgm6yo" path="res://components/ui/inventory/store_item_bar.gd" id="3_8p2bo"]
+[ext_resource type="Resource" uid="uid://bmn62r1nn81ux" path="res://components/ui/inventory/example_recipes/herb_pair_to_pistol_recipe.tres" id="3_o5hfc"]
+[ext_resource type="Resource" uid="uid://t48djvpdls8v" path="res://components/ui/inventory/example_recipes/pistol_and_shotgun_to_t_shape_recipe.tres" id="4_4nlc5"]
+[ext_resource type="Resource" path="res://components/ui/inventory/example_recipes/pistol_and_tetris_l_to_herb_recipe.tres" id="5_sxtrx"]
+[ext_resource type="Resource" path="res://components/ui/inventory/example_recipes/tetris_l_and_t_shape_to_shotgun_recipe.tres" id="6_idula"]
 
 [node name="InventoryUI" type="Control"]
 layout_mode = 3
@@ -35,3 +41,13 @@ theme_override_constants/margin_bottom = 8
 layout_mode = 2
 mouse_default_cursor_shape = 6
 script = ExtResource("1_bauco")
+grid_dimensions = Vector2i(5, 5)
+tile_size = 48
+crafting_recipes = Array[ExtResource("2_uilen")]([ExtResource("3_o5hfc"), ExtResource("4_4nlc5"), ExtResource("5_sxtrx"), ExtResource("6_idula")])
+
+[node name="StoreItemBar" type="Control" parent="CenterContainer"]
+visible = false
+z_index = 10
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("3_8p2bo")

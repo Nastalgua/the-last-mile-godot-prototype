@@ -1,0 +1,20 @@
+[gd_scene load_steps=4 format=3 uid="uid://dy3p172gqvgde"]
+
+[ext_resource type="Texture2D" uid="uid://p834hads0ka5" path="res://assets/character_black_blue.png" id="1_nykjx"]
+[ext_resource type="Script" uid="uid://cmpcrmclwhfts" path="res://components/key_locations/customer_delivery_point/customer_delivery_point.gd" id="2_n8m23"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_h5mq7"]
+radius = 58.2151
+
+[node name="CustomerDeliveryPoint" type="Node2D"]
+script = ExtResource("2_n8m23")
+wanted_quantities = PackedInt32Array()
+world_indicator_offset = Vector2(0, -60)
+
+[node name="PersonSprite" type="Sprite2D" parent="."]
+texture = ExtResource("1_nykjx")
+
+[node name="Area2D" type="Area2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
+shape = SubResource("CircleShape2D_h5mq7")

@@ -5,5 +5,14 @@
 [node name="GameUI" type="CanvasLayer"]
 
 [node name="Inventory" parent="." instance=ExtResource("1_n774k")]
+visible = false
+
+[node name="CraftButton" type="Button" parent="."]
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 134.0
+offset_bottom = 70.0
+theme_override_font_sizes/font_size = 24
+text = "Craft"
 
 [editable path="Inventory"]

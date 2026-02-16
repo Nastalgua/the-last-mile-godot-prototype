@@ -1,0 +1,25 @@
+[gd_scene load_steps=5 format=3 uid="uid://4qr4w562ueaj"]
+
+[ext_resource type="Texture2D" uid="uid://cf0fb3bbqaity" path="res://assets/tent_blue.png" id="1_k78kl"]
+[ext_resource type="Script" path="res://components/key_locations/grocery_store/grocery_store.gd" id="2_xx1or"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_okhl4"]
+size = Vector2(128, 128)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_iw0v3"]
+radius = 139.014
+
+[node name="GroceryStore" type="StaticBody2D"]
+scale = Vector2(2, 2)
+script = ExtResource("2_xx1or")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("1_k78kl")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_okhl4")
+
+[node name="Area2D" type="Area2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
+shape = SubResource("CircleShape2D_iw0v3")

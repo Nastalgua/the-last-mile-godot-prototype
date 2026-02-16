@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CraftingRecipe" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://components/ui/inventory/crafting_recipe.gd" id="1_recipe"]
+[ext_resource type="Resource" path="res://components/ui/inventory/example_items/tetris_l_item.tres" id="2_tetris_l"]
+[ext_resource type="Resource" path="res://components/ui/inventory/example_items/t_shape_item.tres" id="3_t_shape"]
+[ext_resource type="Resource" path="res://components/ui/inventory/example_items/shotgun_item.tres" id="4_shotgun"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_name = "Tetris L + T Shape -> Shotgun"
+input_items = Array[Resource]([ExtResource("2_tetris_l"), ExtResource("3_t_shape")])
+output_item = ExtResource("4_shotgun")

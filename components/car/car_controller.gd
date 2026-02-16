@@ -46,6 +46,7 @@ extends RigidBody2D
 @export var show_velocity: bool = false
 
 var current_steering: float = 0.0 # Current steering angle (-1 to 1)
+var controls_enabled: bool = true
 var wheel_markers: Array[Marker2D] = []
 var debug_wheel_data: Array[Dictionary] = []
 var trail_layer: Node2D
@@ -54,6 +55,7 @@ var axle_has_trail_positions: Array[bool] = []
 var trail_layer_attach_queued: bool = false
 
 func _ready() -> void:
+	add_to_group("player_vehicle")
 	linear_damp = linear_damping
 	angular_damp = angular_damping
 	
@@ -96,14 +98,18 @@ func _ready() -> void:
 	_ensure_trail_layer()
 
 func _physics_process(delta: float) -> void:
-	var throttle = Input.get_axis("ui_down", "ui_up")
-	var steer_input = Input.get_axis("ui_left", "ui_right")
+	var throttle := 0.0
+	var steer_input := 0.0
+	if controls_enabled:
+		throttle = _get_throttle_input()
+		steer_input = _get_steer_input()
 	
-	var steering_lerp_speed = steering_speed if abs(steer_input) > 0.01 else steering_speed * 3.0
-	current_steering = lerp(current_steering, steer_input, steering_lerp_speed * delta)
-	
-	if abs(current_steering) < 0.01:
-		current_steering = 0.0
+	if controls_enabled:
+		var steering_lerp_speed = steering_speed if abs(steer_input) > 0.01 else steering_speed * 3.0
+		current_steering = lerp(current_steering, steer_input, steering_lerp_speed * delta)
+		
+		if abs(current_steering) < 0.01:
+			current_steering = 0.0
 	
 	for i in wheel_markers.size():
 		var wheel = wheel_markers[i]
@@ -115,6 +121,27 @@ func _physics_process(delta: float) -> void:
 	
 	if show_debug_vectors:
 		queue_redraw()
+
+func set_controls_enabled(enabled: bool) -> void:
+	controls_enabled = enabled
+
+func _get_throttle_input() -> float:
+	var action_axis := Input.get_axis("ui_down", "ui_up")
+	if absf(action_axis) > 0.0:
+		return action_axis
+
+	var forward := Input.is_physical_key_pressed(Key.KEY_W)
+	var backward := Input.is_physical_key_pressed(Key.KEY_S)
+	return float(forward) - float(backward)
+
+func _get_steer_input() -> float:
+	var action_axis := Input.get_axis("ui_left", "ui_right")
+	if absf(action_axis) > 0.0:
+		return action_axis
+
+	var left := Input.is_physical_key_pressed(Key.KEY_A)
+	var right := Input.is_physical_key_pressed(Key.KEY_D)
+	return float(right) - float(left)
 
 func _exit_tree() -> void:
 	if is_instance_valid(trail_layer):

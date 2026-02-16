@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CraftingRecipe" load_steps=5 format=3 uid="uid://bmn62r1nn81ux"]
+
+[ext_resource type="Script" uid="uid://dyttmvhrolflv" path="res://components/ui/inventory/item_data.gd" id="1_6r2sq"]
+[ext_resource type="Script" uid="uid://0x6rmgrouoiy" path="res://components/ui/inventory/crafting_recipe.gd" id="1_recipe"]
+[ext_resource type="Resource" uid="uid://dna06nau6rfji" path="res://components/ui/inventory/example_items/herb_item.tres" id="2_herb"]
+[ext_resource type="Resource" uid="uid://bfunw22j7nmkx" path="res://components/ui/inventory/example_items/pistol_item.tres" id="3_pistol"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_name = "Pair of Herbs -> Pistol"
+input_items = Array[ExtResource("1_6r2sq")]([ExtResource("2_herb"), ExtResource("2_herb")])
+output_item = ExtResource("3_pistol")

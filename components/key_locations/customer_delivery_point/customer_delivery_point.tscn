@@ -9,7 +9,6 @@ radius = 58.2151
 [node name="CustomerDeliveryPoint" type="Node2D"]
 script = ExtResource("2_n8m23")
 wanted_quantities = PackedInt32Array()
-world_indicator_offset = Vector2(0, -60)
 
 [node name="PersonSprite" type="Sprite2D" parent="."]
 texture = ExtResource("1_nykjx")

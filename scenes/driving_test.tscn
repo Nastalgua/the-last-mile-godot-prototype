@@ -1,8 +1,0 @@
-[gd_scene load_steps=2 format=3 uid="uid://bkf3vqw85owu7"]
-
-[ext_resource type="PackedScene" uid="uid://hlk2qx2i4j8u" path="res://components/car/car_controller.tscn" id="1_eb0jr"]
-
-[node name="DrivingTest" type="Node2D"]
-
-[node name="CarController" parent="." instance=ExtResource("1_eb0jr")]
-position = Vector2(559, 309)

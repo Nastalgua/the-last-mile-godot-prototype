@@ -5,6 +5,12 @@ enum GameState {
 	CRAFTING
 }
 
+enum Difficulty {
+	EASY,
+	NORMAL,
+	HARD
+}
+
 const CAR_CONTROL_ACTIONS: Array[StringName] = [
 	&"ui_up",
 	&"ui_down",
@@ -12,11 +18,23 @@ const CAR_CONTROL_ACTIONS: Array[StringName] = [
 	&"ui_right"
 ]
 
+const EASY_CONFIG_PATH := "res://components/config/easy/easy.tres"
+const MEDIUM_CONFIG_PATH := "res://components/config/medium/medium.tres"
+const HARD_CONFIG_PATH := "res://components/config/hard/hard.tres"
+
+const EASY_ORDERS_DIR := "res://components/config/easy/orders"
+const MEDIUM_ORDERS_DIR := "res://components/config/medium/orders"
+const HARD_ORDERS_DIR := "res://components/config/hard/orders"
+
 @export_group("Inventory Animation")
 @export var inventory_show_duration: float = 0.28
 @export var inventory_hide_duration: float = 0.22
 @export var inventory_side_offset_ratio: float = 0.24
 @export var inventory_hidden_offset_ratio: float = 0.72
+
+@export_group("Level Timer")
+@export var enable_level_timer: bool = true
+@export_range(1.0, 3600.0, 1.0) var level_duration_seconds: float = 180.0
 
 @onready var _car: RigidBody2D = $CarController
 @onready var _camera: Camera2D = $DrivingCamera
@@ -26,6 +44,13 @@ const CAR_CONTROL_ACTIONS: Array[StringName] = [
 @onready var _store_item_bar: Control = $GameUI/Inventory/CenterContainer/StoreItemBar
 @onready var _craft_button: Button = $GameUI/CraftButton
 @onready var _car_controller: Node = $CarController
+@onready var _level_timer_label: Label = $GameUI/LevelTimerLabel
+@onready var _score_label: Label = $GameUI/ScoreLabel
+@onready var _time_up_menu: Control = $GameUI/TimeUpMenu
+@onready var _time_up_score_label: Label = $GameUI/TimeUpMenu/CenterContainer/PanelContainer/MarginContainer/VBoxContainer/ScoreResultLabel
+@onready var _time_up_stars_label: Label = $GameUI/TimeUpMenu/CenterContainer/PanelContainer/MarginContainer/VBoxContainer/StarsGuidelineLabel
+@onready var _replay_button: Button = $GameUI/TimeUpMenu/CenterContainer/PanelContainer/MarginContainer/VBoxContainer/ReplayButton
+@onready var _main_menu_button: Button = $GameUI/TimeUpMenu/CenterContainer/PanelContainer/MarginContainer/VBoxContainer/MainMenuButton
 
 var _state: int = GameState.DRIVING
 var _inventory_tween: Tween
@@ -36,20 +61,42 @@ var _saved_car_angular_velocity: float = 0.0
 var _maintain_car_state: bool = false
 var _is_inventory_closing: bool = false
 var _overlapping_grocery_stores: Array[Node] = []
+var _remaining_level_time: float = 0.0
+var _is_level_over: bool = false
+var _score: int = 0
+var _star_threshold_one: int = 1
+var _star_threshold_two: int = 2
+var _star_threshold_three: int = 3
 
 func _ready() -> void:
+	_apply_selected_difficulty_config()
 	_apply_camera_limits_to_ground()
+	_remaining_level_time = max(level_duration_seconds, 0.0)
+	_level_timer_label.visible = enable_level_timer
+	if enable_level_timer:
+		_update_timer_label()
 	_inventory_ui.visible = false
 	_inventory_center_container.position = Vector2.ZERO
 	if _store_item_bar != null and _store_item_bar.has_method("set_bar_visible"):
 		_store_item_bar.call("set_bar_visible", false, false)
+	_time_up_menu.visible = false
 	_craft_button.pressed.connect(_on_craft_button_pressed)
+	_replay_button.pressed.connect(_on_replay_button_pressed)
+	_main_menu_button.pressed.connect(_on_main_menu_button_pressed)
 	_car.contact_monitor = true
 	_car.max_contacts_reported = max(_car.max_contacts_reported, 4)
 	_car.body_entered.connect(_on_car_body_entered)
 	_connect_grocery_store_signals()
+	_connect_customer_delivery_point_signals()
+	_update_score_label()
+	_update_time_up_score_and_stars()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if enable_level_timer and not _is_level_over:
+		_tick_level_timer(delta)
+	if _is_level_over:
+		return
+
 	if _state != GameState.CRAFTING:
 		return
 	if _is_inventory_closing:
@@ -61,6 +108,8 @@ func _process(_delta: float) -> void:
 			return
 
 func _physics_process(_delta: float) -> void:
+	if _is_level_over:
+		return
 	if _state != GameState.CRAFTING:
 		return
 	if not _maintain_car_state:
@@ -71,6 +120,8 @@ func _physics_process(_delta: float) -> void:
 	_car.angular_velocity = _saved_car_angular_velocity
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_level_over:
+		return
 	if _state != GameState.CRAFTING:
 		return
 	if _is_inventory_closing:
@@ -83,6 +134,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _on_craft_button_pressed() -> void:
+	if _is_level_over:
+		return
 	if _state != GameState.DRIVING:
 		return
 	if _is_inventory_closing:
@@ -131,15 +184,223 @@ func _close_inventory_and_resume_driving() -> void:
 	_refresh_store_item_bar()
 
 func _on_car_body_entered(_body: Node) -> void:
+	if _is_level_over:
+		return
 	if _state != GameState.CRAFTING:
 		return
 	_close_inventory_and_resume_driving()
+
+func _tick_level_timer(delta: float) -> void:
+	if not enable_level_timer:
+		return
+	if _is_level_over:
+		return
+
+	_remaining_level_time = max(_remaining_level_time - delta, 0.0)
+	_update_timer_label()
+	if _remaining_level_time <= 0.0:
+		_on_level_time_expired()
+
+func _update_timer_label() -> void:
+	var total_seconds := int(ceil(_remaining_level_time))
+	var minutes := int(floor(float(total_seconds) / 60.0))
+	var seconds := total_seconds % 60
+	_level_timer_label.text = "%d:%02d" % [minutes, seconds]
+
+func _on_level_time_expired() -> void:
+	if _is_level_over:
+		return
+	_is_level_over = true
+
+	if is_instance_valid(_inventory_tween):
+		_inventory_tween.kill()
+	_inventory_ui.visible = false
+	_inventory_center_container.position = Vector2.ZERO
+	_is_inventory_closing = false
+	_maintain_car_state = false
+	_state = GameState.DRIVING
+	_refresh_store_item_bar()
+
+	_craft_button.disabled = true
+	if _car_controller.has_method("set_controls_enabled"):
+		_car_controller.call("set_controls_enabled", false)
+	_car.linear_velocity = Vector2.ZERO
+	_car.angular_velocity = 0.0
+
+	_update_time_up_score_and_stars()
+	_time_up_menu.visible = true
+	_replay_button.grab_focus()
+
+func _on_replay_button_pressed() -> void:
+	get_tree().reload_current_scene()
+
+func _on_main_menu_button_pressed() -> void:
+	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 func _connect_grocery_store_signals() -> void:
 	for store_node in get_tree().get_nodes_in_group("grocery_store"):
 		if store_node != null and store_node.has_signal("player_presence_changed"):
 			if not store_node.player_presence_changed.is_connected(_on_grocery_store_player_presence_changed):
 				store_node.player_presence_changed.connect(_on_grocery_store_player_presence_changed)
+
+func _connect_customer_delivery_point_signals() -> void:
+	for delivery_point in get_tree().get_nodes_in_group("customer_delivery_point"):
+		if delivery_point == null:
+			continue
+		if not delivery_point.has_signal("order_fulfilled"):
+			continue
+		var callback := Callable(self, "_on_order_fulfilled")
+		if not delivery_point.order_fulfilled.is_connected(callback):
+			delivery_point.order_fulfilled.connect(callback)
+
+func _on_order_fulfilled(points_awarded: int, _base_points: int, _tip_points: int, _patience_left_ratio: float) -> void:
+	_score += points_awarded
+	_update_score_label()
+
+func _update_score_label() -> void:
+	if _score_label == null:
+		return
+	_score_label.text = "Score: %d" % _score
+
+func _update_time_up_score_and_stars() -> void:
+	var stars := _compute_star_count(_score)
+	if _time_up_score_label != null:
+		_time_up_score_label.text = "Final Score: %d  (%d/3 stars)" % [_score, stars]
+	if _time_up_stars_label != null:
+		_time_up_stars_label.text = "Star goals: 1* >= %d   2* >= %d   3* >= %d" % [
+			_star_threshold_one,
+			_star_threshold_two,
+			_star_threshold_three
+		]
+
+func _compute_star_count(score: int) -> int:
+	if score >= _star_threshold_three:
+		return 3
+	if score >= _star_threshold_two:
+		return 2
+	if score >= _star_threshold_one:
+		return 1
+	return 0
+
+func _apply_selected_difficulty_config() -> void:
+	var difficulty := _get_selected_difficulty()
+	var config := _load_scoring_config_for_difficulty(difficulty)
+	if config != null:
+		level_duration_seconds = maxf(float(config.game_time_in_seconds), 1.0)
+		var patience_duration := maxf(float(config.customer_patience_duration_in_seconds), 1.0)
+		_apply_customer_patience_duration(patience_duration)
+		_set_star_thresholds(
+			config.min_score_one_star,
+			config.min_score_two_star,
+			config.min_score_three_star
+		)
+	_assign_orders_to_delivery_points(difficulty)
+
+func _get_selected_difficulty() -> int:
+	if not get_tree().has_meta("difficulty"):
+		return Difficulty.EASY
+	return int(get_tree().get_meta("difficulty", Difficulty.NORMAL))
+
+func _load_scoring_config_for_difficulty(difficulty: int) -> ScoringConfig:
+	var config_path := MEDIUM_CONFIG_PATH
+	match difficulty:
+		Difficulty.EASY:
+			config_path = EASY_CONFIG_PATH
+		Difficulty.HARD:
+			config_path = HARD_CONFIG_PATH
+		_:
+			config_path = MEDIUM_CONFIG_PATH
+
+	var loaded := load(config_path)
+	if loaded is ScoringConfig:
+		return loaded as ScoringConfig
+	return null
+
+func _set_star_thresholds(one_star: int, two_star: int, three_star: int) -> void:
+	# Use exact config cutoffs as authored per difficulty.
+	_star_threshold_one = max(one_star, 0)
+	_star_threshold_two = max(two_star, 0)
+	_star_threshold_three = max(three_star, 0)
+
+func _apply_customer_patience_duration(duration_seconds: float) -> void:
+	for delivery_point in get_tree().get_nodes_in_group("customer_delivery_point"):
+		if delivery_point == null:
+			continue
+		if delivery_point.has_method("set_patience_duration"):
+			delivery_point.call("set_patience_duration", duration_seconds)
+		else:
+			delivery_point.set("order_duration_seconds", duration_seconds)
+
+func _assign_orders_to_delivery_points(difficulty: int) -> void:
+	var all_orders := _load_orders_for_difficulty(difficulty)
+	if all_orders.is_empty():
+		return
+
+	var available_orders: Array[Order] = all_orders.duplicate()
+	var used_orders: Array[Order] = []
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+
+	for delivery_point in get_tree().get_nodes_in_group("customer_delivery_point"):
+		if delivery_point == null:
+			continue
+		if available_orders.is_empty():
+			available_orders = used_orders.duplicate()
+			used_orders.clear()
+		if available_orders.is_empty():
+			return
+
+		var random_idx := rng.randi_range(0, available_orders.size() - 1)
+		var selected_order := available_orders[random_idx]
+		available_orders.remove_at(random_idx)
+		used_orders.append(selected_order)
+
+		if delivery_point.has_method("configure_order"):
+			delivery_point.call("configure_order", selected_order)
+
+func _load_orders_for_difficulty(difficulty: int) -> Array[Order]:
+	var orders_dir := MEDIUM_ORDERS_DIR
+	match difficulty:
+		Difficulty.EASY:
+			orders_dir = EASY_ORDERS_DIR
+		Difficulty.HARD:
+			orders_dir = HARD_ORDERS_DIR
+		_:
+			orders_dir = MEDIUM_ORDERS_DIR
+
+	var dir := DirAccess.open(orders_dir)
+	if dir == null:
+		return []
+
+	var orders: Array[Order] = []
+	dir.list_dir_begin()
+	while true:
+		var file_name := dir.get_next()
+		if file_name == "":
+			break
+		if dir.current_is_dir():
+			continue
+		if not file_name.ends_with(".tres"):
+			continue
+
+		var resource_path := "%s/%s" % [orders_dir, file_name]
+		var loaded := load(resource_path)
+		if loaded is Order:
+			var order := loaded as Order
+			if _is_valid_order(order):
+				orders.append(order)
+	dir.list_dir_end()
+	return orders
+
+func _is_valid_order(order: Order) -> bool:
+	if order == null:
+		return false
+	if order.desired_items.is_empty():
+		return false
+	for item_data in order.desired_items:
+		if item_data is ItemData:
+			return true
+	return false
 
 func _on_grocery_store_player_presence_changed(store: Node, is_inside: bool) -> void:
 	if store == null:

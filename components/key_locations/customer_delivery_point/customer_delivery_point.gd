@@ -1,16 +1,22 @@
 extends Node2D
 
+signal order_fulfilled(points_awarded: int, base_points: int, tip_points: int, patience_left_ratio: float)
+
+const BASE_ORDER_POINTS: int = 30
+
 @export_group("Order")
 @export var wanted_item_data: Array[ItemData] = []
 @export var wanted_quantities: PackedInt32Array = PackedInt32Array()
 @export var one_shot_order: bool = true
+@export_group("Order Timer")
+@export_range(1.0, 600.0, 1.0) var order_duration_seconds: float = 45.0
 
 @export_group("References")
 @export var player_path: NodePath
 @export var inventory_grid_path: NodePath
 
 @export_group("Indicator")
-@export var world_indicator_offset: Vector2 = Vector2(0.0, -112.0)
+@export var world_indicator_offset: Vector2 = Vector2(0.0, -60.0)
 @export var edge_margin: float = 18.0
 @export var near_distance_for_world_anchor: float = 340.0
 @export var ui_layer: int = 20
@@ -26,25 +32,58 @@ var _player: Node2D
 var _inventory_grid: ItemGrid
 var _is_player_inside: bool = false
 var _fulfilled: bool = false
+var _expired: bool = false
+var _time_remaining: float = 0.0
 
 var _hud_layer: CanvasLayer
 var _hud_root: Control
 var _panel: PanelContainer
 var _item_row: HBoxContainer
 var _status_label: Label
+var _timer_progress: ProgressBar
 
 func _ready() -> void:
+	add_to_group("customer_delivery_point")
 	_area.body_entered.connect(_on_area_body_entered)
 	_area.body_exited.connect(_on_area_body_exited)
+	_time_remaining = maxf(order_duration_seconds, 0.0)
 	_resolve_references()
 	_build_indicator_ui()
 	_rebuild_order_ui()
+	_update_timer_progress()
 	_update_delivery_state_visuals()
 
-func _process(_delta: float) -> void:
-	if _fulfilled and one_shot_order:
-		return
+func configure_order(order: Order) -> bool:
+	if order == null:
+		return false
+
+	wanted_item_data.clear()
+	wanted_quantities = PackedInt32Array()
+
+	for i in range(order.desired_items.size()):
+		var item_data := order.desired_items[i]
+		if item_data == null:
+			continue
+		wanted_item_data.append(item_data)
+
+		var quantity := 1
+		if i < order.desired_item_quantity.size():
+			quantity = int(order.desired_item_quantity[i])
+		quantity = max(quantity, 1)
+		wanted_quantities.append(quantity)
+
+	_rebuild_order_ui()
+	_update_delivery_state_visuals()
+	return not _get_valid_entries().is_empty()
+
+func set_patience_duration(duration_seconds: float) -> void:
+	order_duration_seconds = maxf(duration_seconds, 0.0)
+	_time_remaining = order_duration_seconds
+	_update_timer_progress()
+
+func _process(delta: float) -> void:
 	_resolve_references_if_missing()
+	_update_order_timer(delta)
 	_update_delivery_state_visuals()
 	_update_indicator_position()
 
@@ -60,6 +99,8 @@ func _on_area_body_exited(body: Node) -> void:
 	_is_player_inside = false
 
 func _try_fulfill_order() -> void:
+	if _expired:
+		return
 	if _inventory_grid == null:
 		return
 	
@@ -72,13 +113,24 @@ func _try_fulfill_order() -> void:
 	
 	if not _inventory_grid.fulfill_order(entries):
 		return
+
+	var patience_left_ratio := _get_patience_left_ratio()
+	var tip_points := int(ceil(float(BASE_ORDER_POINTS) * patience_left_ratio))
+	var points_awarded := BASE_ORDER_POINTS + tip_points
+	order_fulfilled.emit(points_awarded, BASE_ORDER_POINTS, tip_points, patience_left_ratio)
 	
 	if one_shot_order:
 		_fulfilled = true
 		_area.set_deferred("monitoring", false)
 		if is_instance_valid(_panel):
 			_panel.visible = false
+	_update_timer_progress()
 	_person_sprite.modulate = Color(0.65, 1.0, 0.65, 1.0)
+
+func _get_patience_left_ratio() -> float:
+	if order_duration_seconds <= 0.0:
+		return 1.0
+	return clampf(_time_remaining / order_duration_seconds, 0.0, 1.0)
 
 func _resolve_references_if_missing() -> void:
 	if _player == null or not is_instance_valid(_player):
@@ -153,7 +205,7 @@ func _build_indicator_ui() -> void:
 	_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(1.0, 1.0, 1.0, 0.95)
+	style.bg_color = Color(1.0, 1.0, 1.0, 0.88)
 	style.corner_radius_top_left = 13
 	style.corner_radius_top_right = 13
 	style.corner_radius_bottom_right = 13
@@ -169,7 +221,33 @@ func _build_indicator_ui() -> void:
 	var root_vbox := VBoxContainer.new()
 	root_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	root_vbox.add_theme_constant_override("separation", 6)
 	_panel.add_child(root_vbox)
+
+	_timer_progress = ProgressBar.new()
+	_timer_progress.name = "OrderTimerProgress"
+	_timer_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_timer_progress.min_value = 0.0
+	_timer_progress.max_value = 100.0
+	_timer_progress.value = 100.0
+	_timer_progress.show_percentage = false
+	_timer_progress.custom_minimum_size = Vector2(96.0, 8.0)
+	_timer_progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var timer_track_style := StyleBoxFlat.new()
+	timer_track_style.bg_color = Color(1.0, 1.0, 1.0, 0.85)
+	timer_track_style.corner_radius_top_left = 4
+	timer_track_style.corner_radius_top_right = 4
+	timer_track_style.corner_radius_bottom_right = 4
+	timer_track_style.corner_radius_bottom_left = 4
+	var timer_fill_style := StyleBoxFlat.new()
+	timer_fill_style.bg_color = Color(0.2, 0.74, 0.34, 0.95)
+	timer_fill_style.corner_radius_top_left = 4
+	timer_fill_style.corner_radius_top_right = 4
+	timer_fill_style.corner_radius_bottom_right = 4
+	timer_fill_style.corner_radius_bottom_left = 4
+	_timer_progress.add_theme_stylebox_override("background", timer_track_style)
+	_timer_progress.add_theme_stylebox_override("fill", timer_fill_style)
+	root_vbox.add_child(_timer_progress)
 	
 	_item_row = HBoxContainer.new()
 	_item_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -289,9 +367,17 @@ func _compute_shape_bounding_box(shape: Array[Vector2i]) -> Rect2i:
 	return Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
 
 func _update_delivery_state_visuals() -> void:
+	if _expired:
+		if is_instance_valid(_status_label):
+			_status_label.text = "Expired"
+			_status_label.modulate = Color(0.45, 0.45, 0.45, 1.0)
+		_person_sprite.modulate = Color(0.7, 0.7, 0.7, 1.0)
+		return
+	
 	if _fulfilled and one_shot_order:
 		if is_instance_valid(_status_label):
 			_status_label.text = "Delivered"
+			_status_label.modulate = Color(0.15, 0.55, 0.2, 1.0)
 		return
 	
 	var can_deliver := false
@@ -313,7 +399,7 @@ func _update_delivery_state_visuals() -> void:
 func _update_indicator_position() -> void:
 	if not is_instance_valid(_panel):
 		return
-	if _fulfilled and one_shot_order:
+	if (_fulfilled and one_shot_order) or _expired:
 		_panel.visible = false
 		return
 	
@@ -386,6 +472,38 @@ func _clamp_screen_point_to_border(point: Vector2, viewport_size: Vector2, margi
 	var t: float = min(tx, ty)
 	t = min(t, 1.0)
 	return center + direction * t
+
+func _update_order_timer(delta: float) -> void:
+	if _expired:
+		return
+	if _fulfilled and one_shot_order:
+		return
+	if order_duration_seconds <= 0.0:
+		return
+	
+	_time_remaining = maxf(_time_remaining - delta, 0.0)
+	_update_timer_progress()
+	if _time_remaining <= 0.0:
+		_expire_order()
+
+func _expire_order() -> void:
+	if _expired:
+		return
+	_expired = true
+	_is_player_inside = false
+	_area.set_deferred("monitoring", false)
+	_update_timer_progress()
+
+func _update_timer_progress() -> void:
+	if not is_instance_valid(_timer_progress):
+		return
+	if order_duration_seconds <= 0.0:
+		_timer_progress.visible = false
+		return
+	
+	var ratio := clampf(_time_remaining / order_duration_seconds, 0.0, 1.0)
+	_timer_progress.value = ratio * 100.0
+	_timer_progress.visible = not (_fulfilled and one_shot_order) and not _expired
 
 func _get_valid_entries() -> Array:
 	var valid_entries: Array = []

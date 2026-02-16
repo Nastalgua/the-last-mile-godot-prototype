@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="Order" load_steps=4 format=3 uid="uid://cw6hg3mxeoklp"]
+
+[ext_resource type="Script" uid="uid://dyttmvhrolflv" path="res://components/items/item_data.gd" id="1_sgwrf"]
+[ext_resource type="Resource" uid="uid://i8u3l2han0os" path="res://components/items/non_digital_prototype/items/cheesy_pasta.tres" id="2_6t0e4"]
+[ext_resource type="Script" uid="uid://di6koapjrb6v4" path="res://components/items/order.gd" id="2_ru6ep"]
+
+[resource]
+script = ExtResource("2_ru6ep")
+desired_items = Array[ExtResource("1_sgwrf")]([ExtResource("2_6t0e4")])
+desired_item_quantity = Array[int]([1])
+metadata/_custom_type_script = "uid://di6koapjrb6v4"

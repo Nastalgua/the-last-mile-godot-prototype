@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ScoringConfig" load_steps=2 format=3 uid="uid://cwrwt3l7shn5x"]
+
+[ext_resource type="Script" uid="uid://5sv6n780nmf5" path="res://components/config/scoring_config.gd" id="1_y8xdd"]
+
+[resource]
+script = ExtResource("1_y8xdd")
+customer_patience_duration_in_seconds = 45
+game_time_in_seconds = 150
+min_score_one_star = 70
+min_score_two_star = 90
+min_score_three_star = 100
+metadata/_custom_type_script = "uid://5sv6n780nmf5"

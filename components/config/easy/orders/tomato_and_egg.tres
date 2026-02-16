@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="Order" load_steps=3 format=3 uid="uid://flnlsrmnh3d2"]
+
+[ext_resource type="Script" uid="uid://dyttmvhrolflv" path="res://components/items/item_data.gd" id="1_32aox"]
+[ext_resource type="Script" uid="uid://di6koapjrb6v4" path="res://components/items/order.gd" id="2_1sb48"]
+
+[resource]
+script = ExtResource("2_1sb48")
+desired_items = Array[ExtResource("1_32aox")]([])
+desired_item_quantity = Array[int]([])
+metadata/_custom_type_script = "uid://di6koapjrb6v4"

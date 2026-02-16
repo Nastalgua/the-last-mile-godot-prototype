@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Order" load_steps=5 format=3 uid="uid://cyq7hesm7uush"]
+
+[ext_resource type="Script" uid="uid://dyttmvhrolflv" path="res://components/items/item_data.gd" id="1_y75ab"]
+[ext_resource type="Resource" uid="uid://bkddiywefimms" path="res://components/items/non_digital_prototype/items/salad.tres" id="2_a4lsf"]
+[ext_resource type="Resource" uid="uid://bds6g5uf825bh" path="res://components/items/non_digital_prototype/items/tomato_and_egg.tres" id="3_ul5gt"]
+[ext_resource type="Script" uid="uid://di6koapjrb6v4" path="res://components/items/order.gd" id="4_8sfot"]
+
+[resource]
+script = ExtResource("4_8sfot")
+desired_items = Array[ExtResource("1_y75ab")]([ExtResource("2_a4lsf"), ExtResource("3_ul5gt")])
+desired_item_quantity = Array[int]([1, 1])
+metadata/_custom_type_script = "uid://di6koapjrb6v4"

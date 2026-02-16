@@ -1,0 +1,77 @@
+[gd_scene load_steps=3 format=3 uid="uid://dgp2vy2gie6md"]
+
+[ext_resource type="Script" path="res://scenes/main_menu.gd" id="1_45w1k"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_hm44x"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_45w1k")
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PanelContainer" type="PanelContainer" parent="CenterContainer"]
+custom_minimum_size = Vector2(520, 340)
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="MarginContainer" type="MarginContainer" parent="CenterContainer/PanelContainer"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/PanelContainer/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="CenterContainer/PanelContainer/MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "THE LAST MILE"
+horizontal_alignment = 1
+
+[node name="PlayButton" type="Button" parent="CenterContainer/PanelContainer/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+text = "Play"
+
+[node name="DifficultyLabel" type="Label" parent="CenterContainer/PanelContainer/MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "Difficulty"
+horizontal_alignment = 1
+
+[node name="DifficultyButtons" type="HBoxContainer" parent="CenterContainer/PanelContainer/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="EasyButton" type="Button" parent="CenterContainer/PanelContainer/MarginContainer/VBoxContainer/DifficultyButtons"]
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_hm44x")
+text = "Easy"
+
+[node name="NormalButton" type="Button" parent="CenterContainer/PanelContainer/MarginContainer/VBoxContainer/DifficultyButtons"]
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_hm44x")
+text = "Normal"
+
+[node name="HardButton" type="Button" parent="CenterContainer/PanelContainer/MarginContainer/VBoxContainer/DifficultyButtons"]
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_hm44x")
+text = "Hard"

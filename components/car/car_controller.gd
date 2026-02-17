@@ -50,6 +50,9 @@ extends RigidBody2D
 
 var current_steering: float = 0.0 # Current steering angle (-1 to 1)
 var controls_enabled: bool = true
+var touch_left_pressed: bool = false
+var touch_right_pressed: bool = false
+var reverse_drive_active: bool = false
 var wheel_markers: Array[Marker2D] = []
 var debug_wheel_data: Array[Dictionary] = []
 var trail_layer: Node2D
@@ -107,8 +110,9 @@ func _physics_process(delta: float) -> void:
 	var throttle := 0.0
 	var steer_input := 0.0
 	if controls_enabled:
-		throttle = _get_throttle_input()
-		steer_input = _get_steer_input()
+		var drive_input := _get_drive_input()
+		throttle = drive_input["throttle"]
+		steer_input = drive_input["steer"]
 	
 	if controls_enabled:
 		var steering_lerp_speed = steering_speed if abs(steer_input) > 0.01 else steering_speed * 3.0
@@ -130,6 +134,59 @@ func _physics_process(delta: float) -> void:
 
 func set_controls_enabled(enabled: bool) -> void:
 	controls_enabled = enabled
+	if not enabled:
+		reverse_drive_active = false
+
+func set_touch_controls(left_pressed: bool, right_pressed: bool) -> void:
+	touch_left_pressed = left_pressed
+	touch_right_pressed = right_pressed
+
+func clear_touch_controls() -> void:
+	touch_left_pressed = false
+	touch_right_pressed = false
+	reverse_drive_active = false
+
+func _get_drive_input() -> Dictionary:
+	# Optional desktop/manual throttle override for editor testing.
+	var manual_throttle := Input.get_axis("ui_down", "ui_up")
+	if absf(manual_throttle) > 0.0:
+		return {
+			"throttle": manual_throttle,
+			"steer": _get_steer_input()
+		}
+
+	var left_pressed := touch_left_pressed or Input.is_action_pressed("ui_left") or Input.is_physical_key_pressed(Key.KEY_A)
+	var right_pressed := touch_right_pressed or Input.is_action_pressed("ui_right") or Input.is_physical_key_pressed(Key.KEY_D)
+	var steer_value := 0.0
+	if left_pressed != right_pressed:
+		steer_value = -1.0 if left_pressed else 1.0
+
+	if not left_pressed and not right_pressed:
+		reverse_drive_active = false
+		return {
+			"throttle": 1.0,
+			"steer": 0.0
+		}
+
+	if left_pressed and right_pressed:
+		var forward_speed := linear_velocity.dot(transform.y)
+		if forward_speed <= 2.0:
+			reverse_drive_active = true
+		return {
+			"throttle": -1.0,
+			"steer": 0.0
+		}
+
+	if reverse_drive_active:
+		return {
+			"throttle": -1.0,
+			"steer": steer_value
+		}
+
+	return {
+		"throttle": 1.0,
+		"steer": steer_value
+	}
 
 func _get_throttle_input() -> float:
 	var action_axis := Input.get_axis("ui_down", "ui_up")

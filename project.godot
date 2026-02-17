@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="The Last Mile Prototype"
-run/main_scene="uid://dtui61bkgu67"
+run/main_scene="uid://dgp2vy2gie6md"
 config/features=PackedStringArray("4.4", "Mobile")
 config/icon="res://icon.svg"
 
@@ -23,7 +23,9 @@ window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/handheld/orientation=4
 
 [rendering]
 
 renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true

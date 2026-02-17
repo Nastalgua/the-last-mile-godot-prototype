@@ -23,6 +23,13 @@ var is_locked: bool = false  # Locked when rotation is invalid
 var tile_rects: Array[ColorRect] = []
 var cooking_border_overlays: Array[ColorRect] = []
 var is_cooking_preview_active: bool = false
+var _touch_drag_id: int = -1
+var _last_pointer_global_pos: Vector2 = Vector2.ZERO
+var _last_tap_global_pos: Vector2 = Vector2.ZERO
+var _last_tap_time_seconds: float = -10.0
+
+const DOUBLE_TAP_MAX_DELAY_SECONDS: float = 0.28
+const DOUBLE_TAP_MAX_DISTANCE: float = 28.0
 
 func _ready() -> void:
 	if item_data:
@@ -120,11 +127,37 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and is_being_dragged:
 		# Continue dragging
 		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch:
+		var touch_event := event as InputEventScreenTouch
+		if touch_event.pressed:
+			if not _is_global_point_inside(touch_event.position):
+				return
+			_last_pointer_global_pos = touch_event.position
+			if _is_double_tap(touch_event.position):
+				_handle_rotation_click_at_global(touch_event.position)
+			else:
+				_start_drag_at_global(touch_event.position)
+				_touch_drag_id = touch_event.index
+			get_viewport().set_input_as_handled()
+		elif touch_event.index == _touch_drag_id:
+			_last_pointer_global_pos = touch_event.position
+			_touch_drag_id = -1
+			if is_being_dragged:
+				_stop_drag()
+			get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag:
+		var drag_event := event as InputEventScreenDrag
+		if drag_event.index == _touch_drag_id and is_being_dragged:
+			_last_pointer_global_pos = drag_event.position
+			get_viewport().set_input_as_handled()
 
 func _handle_rotation_click() -> void:
+	_handle_rotation_click_at_global(get_global_mouse_position())
+
+func _handle_rotation_click_at_global(global_pos: Vector2) -> void:
 	# Convert global mouse to this item's local space.
 	# This avoids child-control local coordinate issues during bubbling.
-	var local_mouse = get_global_mouse_position() - global_position
+	var local_mouse = global_pos - global_position
 	var clicked_local_tile = Vector2i(floori(local_mouse.x / tile_size), floori(local_mouse.y / tile_size))
 	
 	# Get current shape and bounding box
@@ -150,10 +183,14 @@ func _handle_rotation_click() -> void:
 		rotation_requested.emit(self)
 
 func _start_drag() -> void:
+	_start_drag_at_global(get_global_mouse_position())
+
+func _start_drag_at_global(global_pos: Vector2) -> void:
 	# Convert global mouse to this item's local space.
-	var local_mouse = get_global_mouse_position() - global_position
+	var local_mouse = global_pos - global_position
 	var clicked_tile = Vector2i(floori(local_mouse.x / tile_size), floori(local_mouse.y / tile_size))
 	drag_offset = clicked_tile
+	_last_pointer_global_pos = global_pos
 	
 	previous_position = grid_position
 	previous_rotation = item_rotation
@@ -164,6 +201,7 @@ func _start_drag() -> void:
 
 func start_external_drag(initial_drag_offset: Vector2i) -> void:
 	drag_offset = initial_drag_offset
+	_last_pointer_global_pos = get_viewport().get_mouse_position()
 	previous_position = grid_position
 	previous_rotation = item_rotation
 	is_being_dragged = true
@@ -172,9 +210,28 @@ func start_external_drag(initial_drag_offset: Vector2i) -> void:
 
 func _stop_drag() -> void:
 	is_being_dragged = false
+	_touch_drag_id = -1
 	z_index = 0
 	set_cooking_preview(false)
 	dropped.emit(self)
+
+func is_touch_drag_active() -> bool:
+	return _touch_drag_id != -1
+
+func get_current_pointer_global_position() -> Vector2:
+	if _touch_drag_id != -1:
+		return _last_pointer_global_pos
+	return get_global_mouse_position()
+
+func _is_global_point_inside(global_pos: Vector2) -> bool:
+	return Rect2(global_position, size).has_point(global_pos)
+
+func _is_double_tap(global_pos: Vector2) -> bool:
+	var now := Time.get_ticks_msec() / 1000.0
+	var is_double := now - _last_tap_time_seconds <= DOUBLE_TAP_MAX_DELAY_SECONDS and global_pos.distance_to(_last_tap_global_pos) <= DOUBLE_TAP_MAX_DISTANCE
+	_last_tap_time_seconds = now
+	_last_tap_global_pos = global_pos
+	return is_double
 
 func set_grid_position(pos: Vector2i, update_visual: bool = true) -> void:
 	grid_position = pos

@@ -163,11 +163,17 @@ func _on_item_rotation_requested(item: InventoryItem) -> void:
 func _process(_delta: float) -> void:
 	if dragged_item:
 		_update_dragged_item()
-		if dragged_item.is_being_dragged and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		var touch_drag_active := false
+		if dragged_item.has_method("is_touch_drag_active"):
+			touch_drag_active = bool(dragged_item.call("is_touch_drag_active"))
+		if dragged_item.is_being_dragged and not touch_drag_active and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			dragged_item._stop_drag()
 
 func _update_dragged_item() -> void:
-	var mouse_pos = get_local_mouse_position()
+	var pointer_global := get_viewport().get_mouse_position()
+	if dragged_item != null and dragged_item.has_method("get_current_pointer_global_position"):
+		pointer_global = dragged_item.call("get_current_pointer_global_position")
+	var mouse_pos: Vector2 = pointer_global - global_position
 	
 	# Calculate grid position based on mouse and drag offset
 	var tile_pos = Vector2i(int(mouse_pos.x / tile_size), int(mouse_pos.y / tile_size))

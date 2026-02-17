@@ -4,8 +4,9 @@
 
 [resource]
 script = ExtResource("1_y8xdd")
-customer_patience_duration_in_seconds = 45
+customer_patience_duration_in_seconds = 60
 game_time_in_seconds = 150
+seconds_before_next_order = 4.0
 min_score_one_star = 70
 min_score_two_star = 90
 min_score_three_star = 100

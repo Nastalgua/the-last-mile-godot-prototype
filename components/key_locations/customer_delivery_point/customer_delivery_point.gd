@@ -4,6 +4,7 @@ signal order_fulfilled(points_awarded: int, base_points: int, tip_points: int, p
 signal next_order_requested(delivery_point: Node)
 
 const BASE_ORDER_POINTS: int = 30
+const DEFAULT_NEXT_ORDER_DELAY_SECONDS: float = 4.0
 
 @export_group("Order")
 @export var wanted_item_data: Array[ItemData] = []
@@ -39,6 +40,7 @@ var _expired: bool = false
 var _time_remaining: float = 0.0
 var _waiting_for_next_order: bool = false
 var _next_order_cooldown_remaining: float = 0.0
+var _next_order_ready_time_seconds: float = 0.0
 
 var _hud_layer: CanvasLayer
 var _hud_root: Control
@@ -97,6 +99,12 @@ func set_patience_duration(duration_seconds: float) -> void:
 	order_duration_seconds = maxf(duration_seconds, 0.0)
 	_time_remaining = order_duration_seconds
 	_update_timer_progress()
+
+func set_seconds_before_next_order(delay_seconds: float) -> void:
+	if delay_seconds <= 0.0:
+		seconds_before_next_order = DEFAULT_NEXT_ORDER_DELAY_SECONDS
+		return
+	seconds_before_next_order = delay_seconds
 
 func _process(delta: float) -> void:
 	_resolve_references_if_missing()
@@ -203,18 +211,23 @@ func _resolve_inventory_grid() -> void:
 func _begin_waiting_for_next_order() -> void:
 	_fulfilled = true
 	_waiting_for_next_order = true
-	_next_order_cooldown_remaining = maxf(seconds_before_next_order, 0.0)
+	_clear_active_order_requirements()
+	var cooldown_seconds := seconds_before_next_order
+	if cooldown_seconds <= 0.0:
+		cooldown_seconds = DEFAULT_NEXT_ORDER_DELAY_SECONDS
+	_next_order_cooldown_remaining = cooldown_seconds
+	_next_order_ready_time_seconds = Time.get_ticks_msec() / 1000.0 + cooldown_seconds
 	_area.set_deferred("monitoring", false)
 	if is_instance_valid(_panel):
 		_panel.visible = false
 
-func _update_next_order_cooldown(delta: float) -> void:
+func _update_next_order_cooldown(_delta: float) -> void:
 	if not _waiting_for_next_order:
 		return
-	_next_order_cooldown_remaining = maxf(_next_order_cooldown_remaining - delta, 0.0)
+	var now_seconds := Time.get_ticks_msec() / 1000.0
+	_next_order_cooldown_remaining = maxf(_next_order_ready_time_seconds - now_seconds, 0.0)
 	if _next_order_cooldown_remaining > 0.0:
 		return
-	_waiting_for_next_order = false
 	next_order_requested.emit(self)
 
 func _is_player_body(body: Node) -> bool:
@@ -314,6 +327,11 @@ func _rebuild_order_ui() -> void:
 	
 	_panel.reset_size()
 	_panel.size = _panel.get_combined_minimum_size()
+
+func _clear_active_order_requirements() -> void:
+	wanted_item_data.clear()
+	wanted_quantities = PackedInt32Array()
+	_rebuild_order_ui()
 
 func _build_item_requirement_widget(entry: Dictionary) -> Control:
 	var entry_box := HBoxContainer.new()
@@ -445,6 +463,9 @@ func _update_delivery_state_visuals() -> void:
 func _update_indicator_position() -> void:
 	if not is_instance_valid(_panel):
 		return
+	if _get_valid_entries().is_empty():
+		_panel.visible = false
+		return
 	if (_fulfilled and one_shot_order) or _expired or _waiting_for_next_order:
 		_panel.visible = false
 		return
@@ -537,9 +558,12 @@ func _update_order_timer(delta: float) -> void:
 func _expire_order() -> void:
 	if _expired:
 		return
-	_expired = true
 	_is_player_inside = false
-	_area.set_deferred("monitoring", false)
+	if one_shot_order:
+		_expired = true
+		_area.set_deferred("monitoring", false)
+	else:
+		_begin_waiting_for_next_order()
 	_update_timer_progress()
 
 func _update_timer_progress() -> void:

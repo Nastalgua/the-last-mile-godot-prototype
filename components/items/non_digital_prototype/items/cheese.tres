@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_eq81d")
 item_name = "Cheese"
+abbreviation = "C"
 item_color = Color(0.91, 0.842053, 0.4004, 1)
 shape = Array[Vector2i]([Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0), Vector2i(2, 0)])
 metadata/_custom_type_script = "uid://dyttmvhrolflv"

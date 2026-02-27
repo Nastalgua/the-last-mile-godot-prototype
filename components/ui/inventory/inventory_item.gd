@@ -22,6 +22,7 @@ var is_locked: bool = false  # Locked when rotation is invalid
 
 var tile_rects: Array[ColorRect] = []
 var cooking_border_overlays: Array[ColorRect] = []
+var _name_label: Label = null
 var is_cooking_preview_active: bool = false
 var _touch_drag_id: int = -1
 var _last_pointer_global_pos: Vector2 = Vector2.ZERO
@@ -45,7 +46,10 @@ func _create_visual() -> void:
 	for overlay in cooking_border_overlays:
 		overlay.queue_free()
 	cooking_border_overlays.clear()
-	
+	if is_instance_valid(_name_label):
+		_name_label.queue_free()
+		_name_label = null
+
 	var shape = get_transformed_shape()
 	var bbox = get_transformed_bounding_box()
 	var shape_lookup: Dictionary = {}
@@ -73,6 +77,22 @@ func _create_visual() -> void:
 		
 		var local_tile = tile_pos - Vector2i(bbox.position)
 		_create_cooking_border_overlay(rect, local_tile, shape_lookup)
+
+	# Overlay the item name centered over the whole shape
+	_name_label = Label.new()
+	_name_label.text = item_data.item_name
+	_name_label.position = Vector2.ZERO
+	_name_label.size = custom_minimum_size
+	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_name_label.add_theme_font_size_override("font_size", max(8, tile_size / 3))
+	_name_label.add_theme_color_override("font_color", Color.WHITE)
+	_name_label.add_theme_constant_override("outline_size", 2)
+	_name_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.7))
+	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_name_label.z_index = 5
+	add_child(_name_label)
 
 func _create_cooking_border_overlay(tile_rect: ColorRect, local_tile: Vector2i, shape_lookup: Dictionary) -> void:
 	var overlay = ColorRect.new()

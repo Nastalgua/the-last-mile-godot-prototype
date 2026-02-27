@@ -25,10 +25,6 @@ const DEFAULT_NEXT_ORDER_DELAY_SECONDS: float = 4.0
 @export var near_distance_for_world_anchor: float = 340.0
 @export var ui_layer: int = 20
 
-@export_group("Icon Fallback")
-@export_range(3, 16, 1) var fallback_tile_size: int = 7
-@export_range(1, 4, 1) var fallback_tile_padding: int = 1
-
 @onready var _area: Area2D = $Area2D
 @onready var _person_sprite: Sprite2D = $PersonSprite
 
@@ -45,8 +41,9 @@ var _next_order_ready_time_seconds: float = 0.0
 var _hud_layer: CanvasLayer
 var _hud_root: Control
 var _panel: PanelContainer
-var _item_row: HBoxContainer
+var _order_name_label: Label
 var _status_label: Label
+var _distance_label: Label
 var _timer_progress: ProgressBar
 
 func _ready() -> void:
@@ -301,30 +298,43 @@ func _build_indicator_ui() -> void:
 	_timer_progress.add_theme_stylebox_override("fill", timer_fill_style)
 	root_vbox.add_child(_timer_progress)
 	
-	_item_row = HBoxContainer.new()
-	_item_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_item_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_item_row.add_theme_constant_override("separation", 8)
-	root_vbox.add_child(_item_row)
+	_order_name_label = Label.new()
+	_order_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_order_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_order_name_label.add_theme_font_size_override("font_size", 13)
+	_order_name_label.add_theme_color_override("font_color", Color.BLACK)
+	root_vbox.add_child(_order_name_label)
 	
 	_status_label = Label.new()
 	_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_label.add_theme_font_size_override("font_size", 12)
 	root_vbox.add_child(_status_label)
-	
+
+	_distance_label = Label.new()
+	_distance_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_distance_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_distance_label.add_theme_font_size_override("font_size", 11)
+	_distance_label.add_theme_color_override("font_color", Color(0.3, 0.3, 0.3, 1.0))
+	root_vbox.add_child(_distance_label)
+
 	_hud_root.add_child(_panel)
 
 func _rebuild_order_ui() -> void:
-	if not is_instance_valid(_item_row):
+	if not is_instance_valid(_order_name_label):
 		return
-	
-	for child in _item_row.get_children():
-		child.queue_free()
-	
+
+	var parts: Array[String] = []
 	for entry in _get_valid_entries():
-		_item_row.add_child(_build_item_requirement_widget(entry))
-	
+		var item_data: ItemData = entry["item_data"]
+		var quantity: int = entry["quantity"]
+		var name := item_data.item_name if item_data != null else "?"
+		if quantity > 1:
+			parts.append("%s ×%d" % [name, quantity])
+		else:
+			parts.append(name)
+	_order_name_label.text = "\n".join(parts)
+
 	_panel.reset_size()
 	_panel.size = _panel.get_combined_minimum_size()
 
@@ -332,96 +342,6 @@ func _clear_active_order_requirements() -> void:
 	wanted_item_data.clear()
 	wanted_quantities = PackedInt32Array()
 	_rebuild_order_ui()
-
-func _build_item_requirement_widget(entry: Dictionary) -> Control:
-	var entry_box := HBoxContainer.new()
-	entry_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	entry_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	entry_box.add_theme_constant_override("separation", 4)
-	
-	var icon_holder := PanelContainer.new()
-	icon_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var icon_style := StyleBoxFlat.new()
-	icon_style.bg_color = Color(0.94, 0.94, 0.94, 1.0)
-	icon_style.corner_radius_top_left = 5
-	icon_style.corner_radius_top_right = 5
-	icon_style.corner_radius_bottom_right = 5
-	icon_style.corner_radius_bottom_left = 5
-	icon_style.content_margin_left = 4
-	icon_style.content_margin_top = 4
-	icon_style.content_margin_right = 4
-	icon_style.content_margin_bottom = 4
-	icon_holder.add_theme_stylebox_override("panel", icon_style)
-	icon_holder.add_child(_build_item_icon(entry["item_data"]))
-	entry_box.add_child(icon_holder)
-	
-	var quantity_label := Label.new()
-	quantity_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	quantity_label.add_theme_font_size_override("font_size", 14)
-	quantity_label.add_theme_color_override("font_color", Color.BLACK)
-	quantity_label.text = "x%d" % int(entry["quantity"])
-	entry_box.add_child(quantity_label)
-	
-	return entry_box
-
-func _build_item_icon(item_data: ItemData) -> Control:
-	if item_data != null and item_data.icon_texture != null:
-		var texture_rect := TextureRect.new()
-		texture_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		texture_rect.texture = item_data.icon_texture
-		texture_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		texture_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		texture_rect.custom_minimum_size = Vector2(26.0, 26.0)
-		return texture_rect
-	
-	return _build_fallback_shape_icon(item_data)
-
-func _build_fallback_shape_icon(item_data: ItemData) -> Control:
-	var icon_root := Control.new()
-	icon_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	
-	var shape: Array[Vector2i] = [Vector2i.ZERO]
-	var color := Color(0.75, 0.75, 0.75, 1.0)
-	if item_data != null:
-		if not item_data.shape.is_empty():
-			shape = item_data.shape
-		color = item_data.item_color
-	
-	var bbox := _compute_shape_bounding_box(shape)
-	var size_x := float(bbox.size.x * fallback_tile_size + fallback_tile_padding * 2)
-	var size_y := float(bbox.size.y * fallback_tile_size + fallback_tile_padding * 2)
-	icon_root.custom_minimum_size = Vector2(size_x, size_y)
-	icon_root.size = icon_root.custom_minimum_size
-	
-	for tile in shape:
-		var tile_rect := ColorRect.new()
-		tile_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tile_rect.color = color
-		tile_rect.custom_minimum_size = Vector2(fallback_tile_size - 1, fallback_tile_size - 1)
-		tile_rect.size = tile_rect.custom_minimum_size
-		var local_tile := tile - bbox.position
-		tile_rect.position = Vector2(
-			local_tile.x * fallback_tile_size + fallback_tile_padding,
-			local_tile.y * fallback_tile_size + fallback_tile_padding
-		)
-		icon_root.add_child(tile_rect)
-	
-	return icon_root
-
-func _compute_shape_bounding_box(shape: Array[Vector2i]) -> Rect2i:
-	if shape.is_empty():
-		return Rect2i(0, 0, 1, 1)
-	
-	var min_x := shape[0].x
-	var max_x := shape[0].x
-	var min_y := shape[0].y
-	var max_y := shape[0].y
-	for tile in shape:
-		min_x = min(min_x, tile.x)
-		max_x = max(max_x, tile.x)
-		min_y = min(min_y, tile.y)
-		max_y = max(max_y, tile.y)
-	return Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
 
 func _update_delivery_state_visuals() -> void:
 	if _waiting_for_next_order:
@@ -506,6 +426,16 @@ func _update_indicator_position() -> void:
 	top_left.x = clampf(top_left.x, min_top_left.x, max_top_left.x)
 	top_left.y = clampf(top_left.y, min_top_left.y, max_top_left.y)
 	_panel.position = Vector2(round(top_left.x), round(top_left.y))
+	_update_distance_label()
+
+func _update_distance_label() -> void:
+	if not is_instance_valid(_distance_label):
+		return
+	if _player == null:
+		_distance_label.text = ""
+		return
+	var dist := _player.global_position.distance_to(global_position)
+	_distance_label.text = "%dm" % int(dist / 10.0)
 
 func _is_player_close_enough() -> bool:
 	if _player == null:

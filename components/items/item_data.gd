@@ -6,10 +6,18 @@ class_name ItemData
 @export var item_name: String = "Item"
 @export var item_color: Color = Color.WHITE
 @export var icon_texture: Texture2D
+@export var abbreviation: String = ""
 
 ## Shape defined as an array of Vector2i relative to origin (0,0)
 ## Example: [Vector2i(0,0), Vector2i(1,0), Vector2i(0,1)] for an L-shape
 @export var shape: Array[Vector2i] = [Vector2i(0, 0)]
+
+func get_abbreviation() -> String:
+	if abbreviation != "":
+		return abbreviation
+	if item_name != "":
+		return item_name.left(1).to_upper()
+	return "?"
 
 ## Get shape rotated by 90 degrees clockwise (always from original shape)
 func get_rotated_shape(rotations: int) -> Array[Vector2i]:

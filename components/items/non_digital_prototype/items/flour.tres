@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_jpx56")
 item_name = "Flour"
+abbreviation = "Fl"
 item_color = Color(1, 1, 1, 1)
 shape = Array[Vector2i]([Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(1, 1)])
 metadata/_custom_type_script = "uid://dyttmvhrolflv"

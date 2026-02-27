@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_ecyxb")
 item_name = "Egg"
+abbreviation = "E"
 item_color = Color(0.873435, 0.568339, 0, 1)
 shape = Array[Vector2i]([Vector2i(0, 0)])
 metadata/_custom_type_script = "uid://dyttmvhrolflv"
